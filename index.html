@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEF – Registo diário e KPIs</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{--bg:#f6f6f3;--card:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e3e3de;--acc:#1f5fbf;--ok:#1e8e3e;--bad:#c5221f;--warn:#b26b00;--soft:#eef3fb}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:10px 24px;display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:5}
+  header h1{font-size:16px;margin:0}
+  header .who{margin-left:auto;color:var(--muted);display:flex;gap:12px;align-items:center}
+  nav{display:flex;gap:4px;margin-left:24px}
+  nav button{background:none;border:0;padding:8px 10px;border-radius:6px;cursor:pointer;font:inherit;color:var(--muted)}
+  nav button.on{background:var(--soft);color:var(--acc);font-weight:600}
+  main{max-width:1240px;margin:0 auto;padding:24px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card h3{margin:0 0 4px;font-size:15px}
+  .card .sub{color:var(--muted);font-size:12.5px;margin-bottom:12px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:8px 0 3px}
+  input,select,textarea{width:100%;padding:7px 9px;border:1px solid #cfcfc8;border-radius:6px;font:inherit;background:#fff}
+  input[type=checkbox]{width:auto}
+  .row{display:flex;gap:8px}.row>*{flex:1}
+  .chk{display:flex;gap:6px;align-items:center;margin-top:10px;color:var(--ink);font-size:13.5px}
+  button.btn{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer;margin-top:12px}
+  button.sm{padding:4px 9px;margin:0;font-size:12.5px;white-space:nowrap}
+  .card{overflow-x:auto}
+  .card.wide{grid-column:span 2}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .tile .tv{font-size:22px;font-weight:700}.tile .tl{font-size:13px;font-weight:600;margin-top:2px}.tile .ts{font-size:12px;color:var(--muted)}
+  .tile.bad .tv{color:var(--bad)}.tile.ok .tv{color:var(--ok)}
+  header{flex-wrap:wrap}nav{flex-wrap:wrap;margin-left:8px}
+  details.help{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:10px}
+  details.help summary{cursor:pointer;padding:12px 16px;font-weight:600}
+  details.help>div{padding:0 18px 14px}
+  details.help ol{padding-left:20px;margin:6px 0}details.help li{margin:5px 0}
+  .step{background:var(--soft);border-radius:6px;padding:1px 6px;font-weight:600;color:var(--acc)}
+  @media(max-width:900px){.card.wide{grid-column:auto}}
+  .kpis td:nth-child(3){white-space:nowrap}
+  button.ghost{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+  button.lnk{background:none;border:0;color:var(--acc);cursor:pointer;font:inherit;padding:0}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  th,td{text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+  .empty{color:var(--muted);font-size:12.5px;padding:8px 0}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .g{background:var(--ok)}.r{background:var(--bad)}.n{background:#bbb}
+  .kpis td.v{font-weight:600;white-space:nowrap}
+  .pill{display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:999px;font-size:12px;background:#eee}
+  .pill.g{background:#e3f3e6;color:var(--ok)}.pill.r{background:#fbe7e6;color:var(--bad)}
+  .toolbar{display:flex;gap:10px;align-items:end;margin-bottom:16px;flex-wrap:wrap}
+  .toolbar>div{min-width:140px}
+  .banner{background:#fff7e0;border:1px solid #f0d78c;color:#6b5100;padding:8px 12px;border-radius:8px;margin-bottom:16px;font-size:13px}
+  .login{max-width:380px;margin:10vh auto}
+  .msg{position:fixed;bottom:20px;right:20px;background:#1f2328;color:#fff;padding:10px 14px;border-radius:8px;display:none;z-index:20}
+  .score{font-size:26px;font-weight:700}
+  h2{font-size:18px;margin:0 0 4px}
+  .lead{color:var(--muted);margin:0 0 16px}
+  .err{color:var(--bad);font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="msg" id="msg"></div>
+<script>
+const SUPABASE_URL = 'https://uprrnwlzdijiiaxfotgw.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_oskNCo5_IdpyGZgNQEcxyw_3OS5vz0R';
+const TZ = 'Africa/Maputo';
+let sb = null; try { sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch(e) {}
+
+const S = { demo:false, user:null, perfil:null, view:null, data:{}, per:'semana', de:null, ate:null, asRole:null };
+const $ = s => document.querySelector(s);
+const esc = v => v==null?'':String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const toast = t => { const m=$('#msg'); m.textContent=t; m.style.display='block'; clearTimeout(m._t); m._t=setTimeout(()=>m.style.display='none',2500); };
+
+// ---------- datas (hora de Maputo) ----------
+const fmtD = new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit'});
+const fmtH = new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hour12:false});
+const today = () => fmtD.format(new Date());
+const dMz = iso => iso ? fmtD.format(new Date(iso)) : null;
+const hMz = iso => { const [h,m]=fmtH.format(new Date(iso)).split(':').map(Number); return h+m/60; };
+const addDays = (d,n) => { const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
+const daysBetween = (a,b) => Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/864e5);
+const hoursBetween = (a,b) => (Date.parse(b)-Date.parse(a))/36e5;
+const localToIso = v => v ? v+':00+02:00' : null;
+const nowLocal = () => today()+'T'+fmtH.format(new Date());
+const showDT = iso => iso ? dMz(iso).split('-').reverse().join('/')+' '+fmtH.format(new Date(iso)) : '';
+const showD = d => d ? d.split('-').reverse().join('/') : '';
+function weekdays(de, ate){ let n=0, d=de; const lim = ate<today()?ate:today(); while(d<=lim){ const w=new Date(d+'T12:00:00Z').getUTCDay(); if(w>0&&w<6) n++; d=addDays(d,1);} return n; }
+function setPeriod(p){
+  S.per=p; const t=today(); const dw=(new Date(t+'T12:00:00Z').getUTCDay()+6)%7;
+  if(p==='semana'){ S.de=addDays(t,-dw); S.ate=t; }
+  else if(p==='semana_ant'){ S.de=addDays(t,-dw-7); S.ate=addDays(t,-dw-1); }
+  else if(p==='mes'){ S.de=t.slice(0,8)+'01'; S.ate=t; }
+  else if(p==='mes_ant'){ const f=t.slice(0,8)+'01'; const e=addDays(f,-1); S.de=e.slice(0,8)+'01'; S.ate=e; }
+}
+setPeriod('semana');
+
+// ---------- dados ----------
+const TABLES = ['def_perfis','def_obras','def_equipamentos','def_requisicoes','def_contagens','def_guias','def_rececoes','def_pedidos_compra','def_fechos','def_visitas','def_utilizacao','def_ocorrencias','def_checklists','def_intervencoes','def_avarias','def_preventivas','def_pecas','def_config','def_compras','def_artigos','def_movimentos_stock','def_artigos_novos','def_atividades'];
+const DB = {
+  async all(t){
+    if(S.demo) return DEMO[t]||[];
+    let out=[], from=0;
+    while(true){ const {data,error}=await sb.from(t).select('*').range(from,from+999); if(error) throw error; out=out.concat(data); if(data.length<1000) break; from+=1000; }
+    return out;
+  },
+  async insert(t,row){ if(S.demo){ const r={id:crypto.randomUUID(),criado_em:new Date().toISOString(),...row}; (DEMO[t]=DEMO[t]||[]).push(r); return r;} const {data,error}=await sb.from(t).insert(row).select().single(); if(error) throw error; return data; },
+  async update(t,id,patch){ if(S.demo){ const r=DEMO[t].find(x=>x.id===id); Object.assign(r,patch); return r;} const {error}=await sb.from(t).update(patch).eq('id',id); if(error) throw error; },
+  async upsert(t,row,conflict){ if(S.demo){ const keys=conflict.split(','); const r=(DEMO[t]=DEMO[t]||[]).find(x=>keys.every(k=>x[k]===row[k])); if(r){Object.assign(r,row);return r;} return DB.insert(t,row);} const {error}=await sb.from(t).upsert(row,{onConflict:conflict}); if(error) throw error; },
+  async del(t,id){ if(S.demo){ DEMO[t]=DEMO[t].filter(x=>x.id!==id); return;} const {error}=await sb.from(t).delete().eq('id',id); if(error) throw error; }
+};
+async function load(...ts){ const list = ts.length?ts:TABLES; await Promise.all(list.map(async t=>{ S.data[t]=await DB.all(t); })); }
+const D = t => S.data[t]||[];
+const obraNome = id => (D('def_obras').find(o=>o.id===id)||{}).nome||'';
+const eqNome = id => { const e=D('def_equipamentos').find(o=>o.id===id); return e?(e.codigo?e.codigo+' – ':'')+e.nome:''; };
+const obrasOpt = () => D('def_obras').filter(o=>o.ativa).map(o=>[o.id,o.nome]).sort((a,b)=>a[1].localeCompare(b[1]));
+const eqOpt = () => D('def_equipamentos').filter(e=>e.ativo).map(e=>[e.id,(e.codigo?e.codigo+' – ':'')+e.nome]).sort((a,b)=>a[1].localeCompare(b[1]));
+
+const isG = () => S.perfil && S.perfil.funcao==='gerente';
+const custoHora = () => Number((D('def_config').find(c=>c.chave==='custo_hora_mecanico_mzn')||{}).valor)||0;
+const mzn = v => (v==null||isNaN(v))?'':Math.round(v).toLocaleString('pt-PT')+' MZN';
+const ESTADO = {avariada:'Avariada',em_reparacao:'Em reparação',reparada:'Reparada',sem_solucao:'Sem solução'};
+const ESTP = {necessaria:'necessária',pedida:'pedida',recebida:'recebida',aplicada:'aplicada'};
+const pecasDe = aid => D('def_pecas').filter(x=>x.avaria_id===aid);
+const pecasTxt = aid => pecasDe(aid).map(x=>`${esc(x.peca)} ×${x.quantidade} <span class="pill ${x.estado==='necessaria'?'r':x.estado==='aplicada'?'g':''}">${ESTP[x.estado]}</span>`).join('<br>');
+const abertasOpt = () => D('def_avarias').filter(a=>['avariada','em_reparacao'].includes(a.estado)).map(a=>[a.id, eqNome(a.equipamento_id)+' – '+(a.causa||'por diagnosticar')]);
+function estadoMaq(eid){ const a=D('def_avarias').filter(x=>x.equipamento_id===eid&&x.estado!=='reparada').sort((x,y)=>y.reportada_em.localeCompare(x.reportada_em))[0]; return a?a.estado:'operacional'; }
+function custosMaq(eid){
+  const pec=D('def_pecas').filter(x=>x.equipamento_id===eid).reduce((s,x)=>s+(Number(x.custo_unit_mzn)||0)*(Number(x.quantidade)||0),0);
+  const out=D('def_avarias').filter(x=>x.equipamento_id===eid).reduce((s,x)=>s+(Number(x.custo_outros_mzn)||0),0);
+  const h=D('def_intervencoes').filter(x=>x.equipamento_id===eid).reduce((s,x)=>s+(Number(x.horas)||0),0);
+  const mo=h*custoHora(); return {pec,out,h,mo,total:pec+out+mo};
+}
+// ---------- KPIs ----------
+const pct = (a,b) => b? a/b*100 : null;
+const avg = a => a.length? a.reduce((s,x)=>s+x,0)/a.length : null;
+const inP = (d,p) => d && d>=p.de && d<=p.ate;
+function fechoATempo(D,p,funcao,lim){
+  const t=today(); const fs=D('def_fechos').filter(x=>x.funcao===funcao&&inP(x.data,p));
+  const ok=fs.filter(x=>dMz(x.enviado_em)===x.data&&hMz(x.enviado_em)<=lim).length;
+  // hoje só conta depois de passar a hora limite ou se já houver fecho
+  let dias = weekdays(p.de, p.ate<t?p.ate:addDays(t,-1));
+  if(inP(t,p) && (fs.some(x=>x.data===t) || hMz(new Date().toISOString())>lim)) { const w=new Date(t+'T12:00:00Z').getUTCDay(); if(w>0&&w<6) dias++; }
+  return pct(ok, dias);
+}
+function downtime(D,p){
+  const eqs=D('def_equipamentos').filter(e=>e.ativo).length; if(!eqs) return null;
+  const s=Date.parse(p.de+'T00:00:00+02:00'), e=Math.min(Date.parse(p.ate+'T23:59:59+02:00'),Date.now());
+  let down=0; D('def_avarias').forEach(a=>{ const a0=Date.parse(a.reportada_em), a1=a.reparada_em?Date.parse(a.reparada_em):Date.now(); const o=Math.min(a1,e)-Math.max(a0,s); if(o>0) down+=o; });
+  return 100 - down/(eqs*(e-s))*100;
+}
+const KPI = {
+  assistente: [
+    {nome:'OTIF às obras (no prazo e completo)', meta:'≥ 90%', dir:'max', alvo:90, u:'%', fonte:'Odoo', calc:(D,p)=>{ const r=D('def_requisicoes').filter(x=>inP(x.data_pedida,p)); return pct(r.filter(x=>x.completa&&x.entregue_em&&dMz(x.entregue_em)<=x.data_pedida).length, r.length); }},
+    {nome:'Tempo de ciclo da requisição', meta:'≤ 24 h', dir:'min', alvo:24, u:'h', fonte:'Odoo', calc:(D,p)=>avg(D('def_requisicoes').filter(x=>x.aprovada_em&&x.entregue_em&&inP(dMz(x.entregue_em),p)).map(x=>hoursBetween(x.aprovada_em,x.entregue_em)))},
+    {nome:'Taxa de rutura', meta:'≤ 5%', dir:'min', alvo:5, u:'%', fonte:'Odoo', calc:(D,p)=>{ const r=D('def_requisicoes').filter(x=>inP(x.data_pedida,p)); return pct(r.reduce((s,x)=>s+(x.linhas_sem_stock||0),0), r.reduce((s,x)=>s+(x.linhas_total||0),0)); }},
+    {nome:'Acuracidade de inventário', meta:'≥ 95%', dir:'max', alvo:95, u:'%', fonte:'Contagens', calc:(D,p)=>{ const c=D('def_contagens').filter(x=>inP(x.data,p)); return pct(c.filter(x=>Number(x.qtd_sistema)===Number(x.qtd_contada)).length, c.length); }},
+    {nome:'Movimentos registados no próprio dia', meta:'100%', dir:'max', alvo:100, u:'%', fonte:'Fecho do dia', calc:(D,p)=>{ const f=D('def_fechos').filter(x=>x.funcao==='assistente'&&inP(x.data,p)); return pct(f.reduce((s,x)=>s+(x.movimentos_registados||0),0), f.reduce((s,x)=>s+(x.movimentos_total||0),0)); }},
+    {nome:'Guias de saída com receção em 48 h', meta:'≥ 95%', dir:'max', alvo:95, u:'%', fonte:'Guias', calc:(D,p)=>{ const g=D('def_guias').filter(x=>x.tipo!=='devolucao'&&inP(x.emitida_em,p)&&addDays(x.emitida_em,2)<=today()); return pct(g.filter(x=>x.recebida_por&&(!x.assinada_em||x.assinada_em<=addDays(x.emitida_em,2))).length, g.length); }},
+    {nome:'Conformidade na receção', meta:'≥ 95%', dir:'max', alvo:95, u:'%', fonte:'Receções', calc:(D,p)=>{ const r=D('def_rececoes').filter(x=>inP(x.data,p)); return pct(r.filter(x=>!x.com_divergencia).length, r.length); }},
+    {nome:'Pedidos de compra enviados em 24 h', meta:'100%', dir:'max', alvo:100, u:'%', fonte:'Pedidos de compra', calc:(D,p)=>{ const r=D('def_pedidos_compra').filter(x=>x.aprovado_em&&inP(x.aprovado_em,p)); return pct(r.filter(x=>x.enviado_em&&x.enviado_em<=addDays(x.aprovado_em,1)).length, r.length); }},
+    {nome:'Fecho do dia até às 17h00', meta:'100%', dir:'max', alvo:100, u:'%', fonte:'Fecho do dia', calc:(D,p)=>fechoATempo(D,p,'assistente',17)},
+  ],
+  supervisor: [
+    {nome:'Taxa de utilização (pesados)', meta:'≥ 70%', dir:'max', alvo:70, u:'%', fonte:'Utilização', calc:(D,p)=>{ const pes=new Set(D('def_equipamentos').filter(e=>e.pesado).map(e=>e.id)); const u=D('def_utilizacao').filter(x=>inP(x.data,p)&&pes.has(x.equipamento_id)); return pct(u.filter(x=>x.em_uso).length,u.length); }},
+    {nome:'Equipamento ocioso há mais de 7 dias', meta:'0', dir:'min', alvo:0, u:'n', fonte:'Utilização', calc:(D,p)=>{ const by={}; D('def_utilizacao').filter(x=>x.data<=p.ate).forEach(x=>(by[x.equipamento_id]=by[x.equipamento_id]||[]).push(x)); let n=0, any=false; Object.values(by).forEach(rs=>{ any=true; rs.sort((a,b)=>a.data.localeCompare(b.data)); const last=rs[rs.length-1]; if(last.em_uso) return; const lu=[...rs].reverse().find(r=>r.em_uso); const since = lu? lu.data : rs[0].data; if(daysBetween(since,p.ate)>7) n++; }); return any?n:null; }},
+    {nome:'Perda / extravio', meta:'≤ 2%', dir:'min', alvo:2, u:'%', fonte:'Ocorrências + Utilização', calc:(D,p)=>{ const ids=new Set(D('def_utilizacao').filter(x=>inP(x.data,p)).map(x=>x.equipamento_id)); const ent=D('def_equipamentos').filter(e=>ids.has(e.id)).reduce((s,e)=>s+Number(e.valor_mzn||0),0); const perd=D('def_ocorrencias').filter(x=>x.tipo==='falta'&&inP(x.data_ocorrencia,p)).reduce((s,x)=>s+Number(x.valor_mzn||0),0); return ent?perd/ent*100:null; }},
+    {nome:'Devoluções com dano', meta:'A descer', dir:'trend', u:'%', fonte:'Checklists de retorno', calc:(D,p)=>{ const r=D('def_checklists').filter(x=>x.tipo==='retorno'&&inP(x.data,p)); return pct(r.filter(x=>x.com_dano).length,r.length); }},
+    {nome:'Tempo de recolha pós-obra', meta:'≤ 15 dias', dir:'min', alvo:15, u:'dias', fonte:'Obras', calc:(D,p)=>avg(D('def_obras').filter(o=>o.data_fecho&&o.data_fecho<=p.ate&&(!o.data_recolha_total||o.data_recolha_total>=p.de)).map(o=>daysBetween(o.data_fecho,o.data_recolha_total||(p.ate<today()?p.ate:today()))))},
+    {nome:'Visitas cumpridas', meta:'≥ 90%', dir:'max', alvo:90, u:'%', fonte:'Visitas', calc:(D,p)=>{ const v=D('def_visitas').filter(x=>inP(x.data,p)); return pct(v.filter(x=>x.feita).length,v.length); }},
+    {nome:'Entregas com guia assinada', meta:'100%', dir:'max', alvo:100, u:'%', fonte:'Guias', calc:(D,p)=>{ const g=D('def_guias').filter(x=>x.tipo!=='devolucao'&&inP(x.entregue_em,p)); return pct(g.filter(x=>x.recebida_por||x.assinada_em).length,g.length); }},
+    {nome:'Ocorrências reportadas no próprio dia', meta:'100%', dir:'max', alvo:100, u:'%', fonte:'Ocorrências', calc:(D,p)=>{ const o=D('def_ocorrencias').filter(x=>inP(x.data_ocorrencia,p)); return pct(o.filter(x=>x.reportada_em===x.data_ocorrencia).length,o.length); }},
+    {nome:'Fecho do dia até às 17h00', meta:'100%', dir:'max', alvo:100, u:'%', fonte:'Fecho do dia', calc:(D,p)=>fechoATempo(D,p,'supervisor',17)},
+  ],
+  mecanico: [
+    {nome:'Intervenções por dia', meta:'≥ 3', dir:'max', alvo:3, u:'n1', fonte:'Intervenções', calc:(D,p)=>{ const d=weekdays(p.de,p.ate); return d? D('def_intervencoes').filter(x=>inP(x.data,p)).length/d : null; }},
+    {nome:'Tempo de diagnóstico', meta:'≤ 4 h', dir:'min', alvo:4, u:'h', fonte:'Avarias', calc:(D,p)=>avg(D('def_avarias').filter(a=>a.diagnostico_em&&inP(dMz(a.reportada_em),p)).map(a=>hoursBetween(a.reportada_em,a.diagnostico_em)))},
+    {nome:'MTTR (tempo médio de reparação)', meta:'A descer', dir:'trend', u:'h', fonte:'Avarias', calc:(D,p)=>avg(D('def_avarias').filter(a=>a.reparada_em&&inP(dMz(a.reparada_em),p)).map(a=>Math.max(0,hoursBetween(a.reportada_em,a.reparada_em)-Number(a.horas_espera_pecas||0))))},
+    {nome:'Preventiva cumprida', meta:'≥ 90%', dir:'max', alvo:90, u:'%', fonte:'Plano de preventivas', calc:(D,p)=>{ const r=D('def_preventivas').filter(x=>inP(x.data_prevista,p)&&x.data_prevista<=today()); return pct(r.filter(x=>x.feita_em).length,r.length); }},
+    {nome:'Disponibilidade', meta:'≥ 90%', dir:'max', alvo:90, u:'%', fonte:'Avarias', calc:downtime},
+    {nome:'Checklists preenchidas', meta:'100%', dir:'max', alvo:100, u:'%', fonte:'Checklists ÷ saídas e retornos (fecho do Carlos)', calc:(D,p)=>{ const tot=D('def_fechos').filter(x=>x.funcao==='assistente'&&inP(x.data,p)).reduce((s,x)=>s+(x.saidas_retornos||0),0); return tot? Math.min(100,D('def_checklists').filter(x=>inP(x.data,p)).length/tot*100):null; }},
+    {nome:'Avarias repetidas em 30 dias', meta:'0', dir:'min', alvo:0, u:'n', fonte:'Avarias', calc:(D,p)=>{ const a=D('def_avarias').filter(x=>x.causa); let n=0; a.filter(x=>inP(dMz(x.reportada_em),p)).forEach(x=>{ if(a.some(y=>y!==x&&y.equipamento_id===x.equipamento_id&&y.causa.trim().toLowerCase()===x.causa.trim().toLowerCase()&&y.reportada_em<x.reportada_em&&hoursBetween(y.reportada_em,x.reportada_em)<=720)) n++; }); return n; }},
+    {nome:'Fecho do dia até às 16h30', meta:'100%', dir:'max', alvo:100, u:'%', fonte:'Fecho do dia', calc:(D,p)=>fechoATempo(D,p,'mecanico',16.5)},
+  ]
+};
+function evalKpi(k,p){
+  const v=k.calc(D,p); let st='n';
+  if(v!=null){
+    if(k.dir==='max') st = v>=k.alvo?'g':'r';
+    else if(k.dir==='min') st = v<=k.alvo?'g':'r';
+    else { const len=daysBetween(p.de,p.ate)+1; const pp={de:addDays(p.de,-len),ate:addDays(p.de,-1)}; const pv=k.calc(D,pp); st = pv==null?'n':(v<=pv?'g':'r'); k._prev=pv; }
+  }
+  return {v,st};
+}
+const fmtV = (v,u) => v==null?'sem dados': u==='%'?v.toFixed(0)+'%': u==='h'?v.toFixed(1)+' h': u==='dias'?v.toFixed(0)+' dias': u==='n1'?v.toFixed(1):String(Math.round(v));
+const PESSOA = {assistente:'Carlos Matola – Assistente Técnico', supervisor:'Celso Uamusse – Supervisor', mecanico:'Nuro Chambal – Mecânico'};
+function kpiTable(role){
+  const p={de:S.de,ate:S.ate}; let g=0,t=0;
+  const rows=KPI[role].map(k=>{ const r=evalKpi(k,p); if(r.st!=='n'){t++; if(r.st==='g') g++;} return `<tr><td><span class="dot ${r.st}"></span>${esc(k.nome)}<div class="sub" style="margin:0;font-size:11.5px">${esc(k.fonte)}</div></td><td class="v">${fmtV(r.v,k.u)}</td><td>${esc(k.meta)}${k.dir==='trend'&&k._prev!=null?`<div class="sub" style="margin:0;font-size:11.5px">anterior: ${fmtV(k._prev,k.u)}</div>`:''}</td></tr>`; }).join('');
+  return {html:`<table class="kpis"><tr><th>KPI</th><th>Resultado</th><th>Meta</th></tr>${rows}</table>`, g, t};
+}
+
+// ---------- UI helpers ----------
+function field(f){
+  const v=f.value??'';
+  if(f.type==='select') return `<label>${f.label}</label><select name="${f.name}" ${f.required?'required':''}><option value="">—</option>${f.options.map(([k,l])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  if(f.type==='check') return `<label class="chk"><input type="checkbox" name="${f.name}" ${v?'checked':''}> ${f.label}</label>`;
+  if(f.type==='list'){ const id='dl'+Math.random().toString(36).slice(2); return `<label>${f.label}</label><input name="${f.name}" list="${id}" value="${esc(v)}" ${f.required?'required':''} autocomplete="off"><datalist id="${id}">${(f.options||[]).map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`; }
+  if(f.type==='textarea') return `<label>${f.label}</label><textarea name="${f.name}" rows="2">${esc(v)}</textarea>`;
+  const t = f.type==='datetime'?'datetime-local':(f.type||'text');
+  return `<label>${f.label}</label><input type="${t}" name="${f.name}" value="${esc(v)}" ${f.required?'required':''} ${f.type==='number'?'step="any" min="0"':''}>`;
+}
+let FORMS={}, ACT={};
+function form(id, fields, btn, onSubmit){ FORMS[id]={fields,onSubmit}; return `<form data-f="${id}">${fields.map(f=>Array.isArray(f)?`<div class="row">${f.map(x=>'<div>'+field(x)+'</div>').join('')}</div>`:field(f)).join('')}<button class="btn">${btn}</button></form>`; }
+function act(fn){ const id='a'+Math.random().toString(36).slice(2); ACT[id]=fn; return id; }
+function card(title, sub, body, cls=''){ return `<div class="card ${cls}"><h3>${title}</h3>${sub?`<div class="sub">${sub}</div>`:''}${body}</div>`; }
+function list(rows, cols){ if(!rows.length) return '<div class="empty">Nada registado.</div>'; return `<table><tr>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr>${rows.map(r=>`<tr>${cols.map(c=>`<td>${c[1](r)}</td>`).join('')}</tr>`).join('')}</table>`; }
+document.addEventListener('submit', async e=>{
+  const f=e.target.closest('form[data-f]'); if(!f) return; e.preventDefault();
+  const def=FORMS[f.dataset.f]; const v={};
+  def.fields.flat().forEach(x=>{ const el=f.elements[x.name]; if(!el) return; let val = x.type==='check'?el.checked:el.value; if(x.type==='number') val = val===''?null:Number(val); if(x.type==='datetime') val=localToIso(val); if(val==='') val=null; v[x.name]=val; });
+  try{ await def.onSubmit(v); toast('Guardado'); if(!S.demo) await load(); await render(); }catch(err){ toast('Erro: '+(err.message||err)); }
+});
+document.addEventListener('click', async e=>{
+  const b=e.target.closest('[data-a]'); if(!b) return; e.preventDefault();
+  try{ const r = await ACT[b.dataset.a](b); if(r!==false){ if(!S.demo&&S.perfil&&b.closest('main')) await load(); await render(); } }catch(err){ toast('Erro: '+(err.message||err)); }
+});
+const A = (label, fn, cls='sm ghost') => `<button class="btn ${cls}" data-a="${act(fn)}">${label}</button>`;
+
+// ---------- "O meu dia" ----------
+function fechoCard(funcao, extra){
+  const f=D('def_fechos').find(x=>x.funcao===funcao&&x.data===today());
+  const lim = funcao==='mecanico'?'16h30':'17h00';
+  const fields=[...extra.map(x=>({...x,value:f?f[x.name]:null})), {name:'problemas',label:'Problemas / notas do dia',type:'textarea',value:f?.problemas}];
+  return card('Fechar o dia', f?`Enviado às ${fmtH.format(new Date(f.enviado_em))}. Pode corrigir e enviar de novo.`:`Enviar até às ${lim}.`,
+    form('fecho_'+funcao, fields, f?'Atualizar fecho':'Fechar o dia', v=>DB.upsert('def_fechos',{...v,data:today(),funcao,enviado_em:new Date().toISOString()},'data,funcao')));
+}
+function diaAssistente(){
+  const t=today(); const calc=stockCalc();
+  const atH=D('def_atividades').filter(x=>x.data<=t&&x.estado==='pendente');
+  const semRec=D('def_guias').filter(x=>x.tipo==='saida'&&!x.recebida_por);
+  const cp=D('def_pedidos_compra').filter(x=>x.estado==='pendente');
+  const porPagar=D('def_compras').filter(x=>!x.pago);
+  const go=(v,l)=>`<button class="btn sm ghost" data-a="${act(()=>{S.view=v;})}">${l}</button>`;
+  const contHoje=D('def_contagens').filter(c=>c.data===t);
+  return `${tiles([[atH.length,'Atividades pendentes','até hoje',atH.length?'bad':'ok'],[semRec.length,'Guias sem receção','cobrar às obras',semRec.length?'bad':'ok'],[cp.length,'Compras pendentes','',cp.length?'bad':'ok'],[porPagar.length,'Compras por pagar','linhas']])}
+  <div class="toolbar">${go('atividades','Abrir Plano de atividades')}${go('guias','Abrir Guias')}${go('compras','Abrir Compras')}${go('stock','Abrir Stock')}</div>
+  <div class="grid">
+  ${card('Atividades de hoje','O que está planeado para hoje e ainda não foi feito.', list(atH.slice(0,12),[['Tipo',x=>TIPO_AT[x.tipo]],['Descrição',x=>esc(x.descricao)],['',x=>A('Concluído',()=>DB.update('def_atividades',x.id,{estado:'concluido',concluido_em:t}))]]))}
+  ${card('Contagem diária','Conte 10 artigos do armazém por dia. O stock da página aparece sozinho.', form('cont',[{name:'artigo',label:'Artigo (escolher da lista)',type:'list',options:D('def_artigos').map(artLabel),required:true},{name:'qtd_contada',label:'Quantidade contada',type:'number',required:true}],'Registar contagem',v=>{ const a=findArt(v.artigo); if(!a) throw new Error('Artigo não encontrado na lista.'); const st=calc(a).st; return DB.insert('def_contagens',{artigo:artLabel(a),qtd_sistema:st??0,qtd_contada:v.qtd_contada,data:t}); }) + `<div class="sub" style="margin-top:10px">Hoje: ${contHoje.length} de 10</div>` + list(contHoje,[['Artigo',c=>esc(c.artigo)],['Página',c=>nf(c.qtd_sistema)],['Contado',c=>nf(c.qtd_contada)],['',c=>Number(c.qtd_sistema)===Number(c.qtd_contada)?'<span class="pill g">certo</span>':'<span class="pill r">divergência</span>']]))}
+  ${card('Apoio ao Nuro – peças para reparação','Peças que o Nuro pediu. Atualize quando pedir e quando chegar.', list(D('def_pecas').filter(x=>x.estado!=='aplicada'),[['Máquina',x=>esc(eqNome(x.equipamento_id))],['Peça',x=>esc(x.peca)+' ×'+x.quantidade],['Custo unit.',x=>x.custo_unit_mzn?mzn(Number(x.custo_unit_mzn)):''],['Estado',x=>`<span class="pill ${x.estado==='necessaria'?'r':''}">${ESTP[x.estado]}</span>`],['',x=>(x.estado==='necessaria'?A('Pedida',()=>{ const c=prompt('Custo unitário (MZN), se já souber:',x.custo_unit_mzn||''); if(c===null) return false; return DB.update('def_pecas',x.id,{estado:'pedida',custo_unit_mzn:c===''?null:Number(c)}); }):'')+(x.estado==='pedida'?A('Recebida',()=>{ const c=prompt('Custo unitário real (MZN):',x.custo_unit_mzn||''); if(c===null) return false; return DB.update('def_pecas',x.id,{estado:'recebida',custo_unit_mzn:c===''?null:Number(c)}); }):'')]]))}
+  ${fechoCard('assistente',[{name:'movimentos_total',label:'Movimentos do dia (total)',type:'number',required:true},{name:'movimentos_registados',label:'Desses, registados no Odoo hoje',type:'number',required:true},{name:'saidas_retornos',label:'Saídas + retornos de máquinas hoje',type:'number',required:true}])}
+  </div>`;
+}
+function diaSupervisor(){
+  const t=today();
+  const vis=D('def_visitas').filter(v=>v.data===t);
+  const entregar=D('def_guias').filter(g=>g.tipo!=='devolucao'&&(!g.entregue||!g.recebida_por)).slice(-20);
+  return `<div class="grid">
+  ${card('Plano de visitas de hoje','De manhã, adicione as obras que vai visitar.', form('vis',[{name:'obra_id',label:'Obra',type:'select',options:obrasOpt(),required:true}],'Adicionar ao plano',v=>DB.upsert('def_visitas',{...v,data:t,feita:false},'data,obra_id')) + list(vis,[['Obra',v=>esc(obraNome(v.obra_id))],['',v=>v.feita?'<span class="pill g">relatório feito</span>':'<span class="pill r">por visitar</span>']]))}
+  ${card('Relatório de visita','Depois de cada visita: o que encontrou na obra.', form('visr',[{name:'obra_id',label:'Obra visitada',type:'select',options:obrasOpt(),required:true},[{name:'hora_chegada',label:'Hora de chegada',type:'time'},{name:'situacao',label:'Situação',type:'select',options:[['normal','Normal'],['atencao','Precisa de atenção'],['critico','Crítico']],required:true}],{name:'relatorio',label:'Relatório: equipamentos vistos, estado, problemas, o que foi combinado',type:'textarea',required:true}],'Guardar relatório',v=>DB.upsert('def_visitas',{...v,data:t,feita:true},'data,obra_id')))}
+  ${card('Nova obra','Registe uma obra que ainda não está na lista.', form('nob',[{name:'nome',label:'Nome da obra',required:true}],'Registar obra',v=>DB.insert('def_obras',{nome:v.nome.trim(),ativa:true})))}
+  ${card('Uso dos equipamentos','Para cada equipamento na obra: em uso hoje, sim ou não.', form('uso',[[{name:'obra_id',label:'Obra',type:'select',options:obrasOpt(),required:true},{name:'equipamento_id',label:'Equipamento',type:'select',options:eqOpt(),required:true}],{name:'em_uso',label:'Em uso hoje',type:'check',value:true}],'Registar',v=>DB.upsert('def_utilizacao',{...v,data:t},'data,equipamento_id')) + list(D('def_utilizacao').filter(u=>u.data===t),[['Obra',u=>esc(obraNome(u.obra_id))],['Equipamento',u=>esc(eqNome(u.equipamento_id))],['',u=>u.em_uso?'<span class="pill g">em uso</span>':'<span class="pill r">sem uso</span>']]))}
+  ${card('Entregas nas obras','Confirmar a chegada e a guia assinada pelo encarregado.', list(entregar,[['Guia',g=>esc(g.numero)+'<div class="sub" style="margin:0">'+showD(g.emitida_em)+'</div>'],['Obra',g=>esc(gObra(g))],['',g=>A('Entregue e assinada',()=>{ const n=prompt('Nome de quem recebeu e assinou na obra:'); if(!n) return false; return DB.update('def_guias',g.id,{entregue:true,entregue_em:g.entregue_em||t,recebida_por:n.toUpperCase(),assinada_em:t}); })+' '+(g.entregue?'':A('Entregue, sem assinatura',()=>DB.update('def_guias',g.id,{entregue:true,entregue_em:t})))]]))}
+  ${card('Nova ocorrência','Faltas, avarias e mau uso. Reportar no próprio dia.', form('oc',[[{name:'tipo',label:'Tipo',type:'select',options:[['falta','Falta'],['avaria','Avaria'],['mau_uso','Mau uso']],required:true},{name:'data_ocorrencia',label:'Data em que aconteceu',type:'date',value:t,required:true}],[{name:'obra_id',label:'Obra',type:'select',options:obrasOpt()},{name:'equipamento_id',label:'Equipamento',type:'select',options:eqOpt()}],{name:'valor_mzn',label:'Valor em falta (MZN), se for falta',type:'number'},{name:'descricao',label:'Descrição',type:'textarea'}],'Reportar',v=>DB.insert('def_ocorrencias',{...v,reportada_em:t})))}
+  ${card('Fecho e recolha de obras','Registar quando uma obra fecha e quando todo o equipamento voltou.', form('obf',[{name:'obra',label:'Obra',type:'select',options:D('def_obras').map(o=>[o.id,o.nome]),required:true},[{name:'data_fecho',label:'Data de fecho',type:'date'},{name:'data_recolha_total',label:'Recolha completa em',type:'date'}]],'Guardar',v=>{ const p={}; if(v.data_fecho) p.data_fecho=v.data_fecho; if(v.data_recolha_total) p.data_recolha_total=v.data_recolha_total; return DB.update('def_obras',v.obra,p); }) + list(D('def_obras').filter(o=>o.data_fecho&&!o.data_recolha_total),[['Obra fechada',o=>esc(o.nome)],['Fecho',o=>showD(o.data_fecho)],['Dias',o=>daysBetween(o.data_fecho,t)]]))}
+  ${fechoCard('supervisor',[])}
+  </div>`;
+}
+function diaMecanico(){
+  const t=today();
+  const abertas=D('def_avarias').filter(a=>['avariada','em_reparacao'].includes(a.estado)).sort((a,b)=>a.reportada_em.localeCompare(b.reportada_em));
+  const semSol=D('def_avarias').filter(a=>a.estado==='sem_solucao');
+  const prev=D('def_preventivas').filter(p=>!p.feita_em&&p.data_prevista<=addDays(t,7)).sort((a,b)=>a.data_prevista.localeCompare(b.data_prevista));
+  const reparar = a => A('Reparada',async()=>{ const h=prompt('Horas de trabalho nesta reparação:'); if(h===null) return false; const e=prompt('Horas à espera de peças (0 se não esperou):','0'); if(e===null) return false; const o=prompt('Outros custos da reparação (MZN), ex.: serviço externo. 0 se não houve:','0'); if(o===null) return false; const now=new Date().toISOString();
+    await DB.update('def_avarias',a.id,{estado:'reparada',reparada_em:now,diagnostico_em:a.diagnostico_em||now,horas_espera_pecas:Number(e)||0,custo_outros_mzn:(Number(a.custo_outros_mzn)||0)+(Number(o)||0)});
+    await DB.insert('def_intervencoes',{data:t,equipamento_id:a.equipamento_id,tipo:'corretiva',horas:Number(h)||0,avaria_id:a.id,descricao:'Reparação: '+(a.solucao||a.causa||'')});
+    for(const pc of pecasDe(a.id)) if(pc.estado==='recebida') await DB.update('def_pecas',pc.id,{estado:'aplicada'}); });
+  return `<div class="grid">
+  ${card('Atividades de mecânica','Reparações planeadas pelo Carlos no plano de atividades.', list(D('def_atividades').filter(x=>x.tipo==='mecanica'&&x.estado==='pendente'&&x.data<=t),[['Desde',x=>showD(x.data)],['Atividade',x=>esc(x.descricao)+(x.obs?'<div class="sub" style="margin:0">'+esc(x.obs)+'</div>':'')],['',x=>A('Concluído',()=>DB.update('def_atividades',x.id,{estado:'concluido',concluido_em:t}))]]),'wide')}
+  ${card('Inventário de máquinas avariadas','Uma linha por máquina estragada: o motivo, se tem solução e a peça que precisa.', form('inv',[{name:'equipamento_id',label:'Máquina',type:'select',options:eqOpt(),required:true},{name:'causa',label:'Motivo: o que está estragado',type:'textarea',required:true},{name:'tem_solucao',label:'Tem solução?',type:'select',options:[['sim','Sim'],['nao','Não']],required:true},{name:'solucao',label:'Solução: o que é preciso fazer',type:'textarea'},[{name:'peca',label:'Peça a reparar ou substituir'},{name:'quantidade',label:'Qtd.',type:'number'}],[{name:'custo_unit_mzn',label:'Custo da peça (MZN), se souber',type:'number'},{name:'reportada_em',label:'Avariada desde',type:'date',value:t}]],'Registar máquina avariada',async v=>{ const now=new Date().toISOString(); const ts=v.tem_solucao==='sim';
+    const a=await DB.insert('def_avarias',{equipamento_id:v.equipamento_id,reportada_em:v.reportada_em?v.reportada_em+'T08:00:00+02:00':now,diagnostico_em:now,causa:v.causa,tem_solucao:ts,solucao:v.solucao,estado:ts?'avariada':'sem_solucao'});
+    if(v.peca) await DB.insert('def_pecas',{avaria_id:a.id,equipamento_id:v.equipamento_id,peca:v.peca,quantidade:v.quantidade||1,custo_unit_mzn:v.custo_unit_mzn,estado:'necessaria'}); })
+    + `<details style="margin-top:12px"><summary class="sub" style="cursor:pointer">A máquina não está na lista?</summary>` + form('nmaq',[[{name:'codigo',label:'Código'},{name:'nome',label:'Nome da máquina',required:true}],{name:'localizacao',label:'Onde está'}],'Adicionar máquina',v=>DB.insert('def_equipamentos',{...v,ativo:true,pesado:false})) + `</details>`)}
+  ${card('Máquinas por reparar',`${abertas.length} por reparar · ${semSol.length} sem solução.`, list(abertas,[['Máquina',a=>esc(eqNome(a.equipamento_id))+'<div class="sub" style="margin:0">desde '+showD(dMz(a.reportada_em))+'</div>'],['Problema e solução',a=>(a.causa?esc(a.causa):A('Causa encontrada',()=>{ const c=prompt('Qual é a causa da avaria?'); if(!c) return false; const sol=prompt('Solução (o que é preciso fazer):')||null; return DB.update('def_avarias',a.id,{diagnostico_em:new Date().toISOString(),causa:c,solucao:sol,tem_solucao:true}); }))+(a.solucao?'<div class="sub" style="margin:0">→ '+esc(a.solucao)+'</div>':'')],['Peças',a=>pecasTxt(a.id)||'—'],['',a=>`<div style="display:flex;flex-direction:column;gap:4px">${A('+ Peça',()=>{ const pc=prompt('Peça a reparar ou substituir:'); if(!pc) return false; const q=prompt('Quantidade:','1'); return DB.insert('def_pecas',{avaria_id:a.id,equipamento_id:a.equipamento_id,peca:pc,quantidade:Number(q)||1,estado:'necessaria'}); })}${a.estado==='avariada'?A('Comecei a reparar',()=>DB.update('def_avarias',a.id,{estado:'em_reparacao'})):''}${reparar(a)}${A('Sem solução',()=>{ if(!confirm('Marcar esta máquina como sem solução?')) return false; return DB.update('def_avarias',a.id,{estado:'sem_solucao',tem_solucao:false}); })}</div>`]]),'wide')}
+  ${card('Intervenção','Cada trabalho feito numa máquina, com as horas gastas.', form('int',[[{name:'equipamento_id',label:'Máquina',type:'select',options:eqOpt(),required:true},{name:'tipo',label:'Tipo',type:'select',options:[['corretiva','Reparação'],['preventiva','Preventiva'],['verificacao','Verificação']],required:true}],[{name:'horas',label:'Horas de trabalho',type:'number',required:true},{name:'avaria_id',label:'Avaria (se for reparação)',type:'select',options:abertasOpt()}],{name:'descricao',label:'O que foi feito',type:'textarea',required:true}],'Registar intervenção',v=>DB.insert('def_intervencoes',{...v,data:t})) + `<div class="sub" style="margin-top:10px">Hoje: ${D('def_intervencoes').filter(c=>c.data===t).length} intervenções · ${D('def_intervencoes').filter(c=>c.data===t).reduce((s,x)=>s+(Number(x.horas)||0),0)} h</div>`)}
+  ${card('Checklist de saída / retorno','Cada máquina que sai ou regressa.', form('chk',[[{name:'equipamento_id',label:'Máquina',type:'select',options:eqOpt(),required:true},{name:'tipo',label:'Tipo',type:'select',options:[['saida','Saída'],['retorno','Retorno']],required:true}],{name:'obra_id',label:'Obra',type:'select',options:obrasOpt()},{name:'ok',label:'Máquina em condições',type:'check',value:true},{name:'com_dano',label:'Regressou com dano ou peças em falta',type:'check'},{name:'notas',label:'Notas',type:'textarea'}],'Registar checklist',v=>DB.insert('def_checklists',{...v,data:t})) + `<div class="sub" style="margin-top:10px">Hoje: ${D('def_checklists').filter(c=>c.data===t).length} checklists</div>`)}
+  ${card('Nova avaria reportada','Quando uma obra ou o Celso avisa de uma avaria.', form('av',[{name:'equipamento_id',label:'Máquina',type:'select',options:eqOpt(),required:true},{name:'reportada_em',label:'Reportada em',type:'datetime',value:nowLocal(),required:true},{name:'notas',label:'Sintoma',type:'textarea'}],'Abrir avaria',v=>DB.insert('def_avarias',{...v,estado:'avariada'})))}
+  ${card('Preventivas','Previstas até daqui a 7 dias.', list(prev,[['Máquina',p=>esc(eqNome(p.equipamento_id))],['Prevista',p=>showD(p.data_prevista)+(p.data_prevista<t?' <span class="pill r">atrasada</span>':'')],['',p=>A('Feita',async()=>{ const h=prompt('Horas de trabalho:','1'); if(h===null) return false; await DB.update('def_preventivas',p.id,{feita_em:t}); await DB.insert('def_intervencoes',{data:t,equipamento_id:p.equipamento_id,tipo:'preventiva',horas:Number(h)||0,descricao:'Preventiva do plano'}); })]]))}
+  ${fechoCard('mecanico',[])}
+  </div>`;
+}
+
+// ---------- Máquinas (relatório por máquina) ----------
+function maquinas(){
+  const g=isG(); const eqs=[...D('def_equipamentos')].sort((a,b)=>(a.codigo||a.nome).localeCompare(b.codigo||b.nome));
+  const rows=eqs.map(e=>({e,est:estadoMaq(e.id),c:custosMaq(e.id),nav:D('def_avarias').filter(x=>x.equipamento_id===e.id).length,ni:D('def_intervencoes').filter(x=>x.equipamento_id===e.id).length}));
+  const tot=rows.reduce((s,r)=>({pec:s.pec+r.c.pec+r.c.out,h:s.h+r.c.h,mo:s.mo+r.c.mo,total:s.total+r.c.total}),{pec:0,h:0,mo:0,total:0});
+  const cnt=k=>rows.filter(r=>r.est===k).length;
+  const pill=k=>`<span class="pill ${k==='operacional'||k==='reparada'?'g':k==='em_reparacao'?'':'r'}">${k==='operacional'?'Operacional':ESTADO[k]}</span>`;
+  let html=`<h2>Máquinas</h2><p class="lead">${cnt('operacional')} operacionais · ${cnt('avariada')} avariadas · ${cnt('em_reparacao')} em reparação · ${cnt('sem_solucao')} sem solução${g?` · custo total de reparações: <b>${mzn(tot.total)}</b>`:''}</p>
+  <div class="toolbar"><div>${A('Exportar Excel',()=>{exportMaq(rows);return false;},'sm ghost')}</div>${g&&!custoHora()?'<div class="sub" style="margin:0">Defina o custo/hora do mecânico em Configuração para calcular a mão de obra.</div>':''}</div>
+  <div class="card">${list(rows,[['Máquina',r=>esc(eqNome(r.e.id))+(r.e.localizacao?'<div class="sub" style="margin:0">'+esc(r.e.localizacao)+'</div>':'')],['Estado',r=>pill(r.est)],['Avarias',r=>r.nav],['Intervenções',r=>r.ni],['Horas Nuro',r=>r.c.h?r.c.h.toFixed(1)+' h':''],['Peças e outros',r=>mzn(r.c.pec+r.c.out)],...(g?[['Mão de obra',r=>mzn(r.c.mo)],['Total',r=>'<b>'+mzn(r.c.total)+'</b>']]:[]),['',r=>A(S.maq===r.e.id?'Fechar':'Ver ficha',()=>{S.maq=S.maq===r.e.id?null:r.e.id;})]])}</div>`;
+  if(S.maq){ const e=D('def_equipamentos').find(x=>x.id===S.maq); const c=custosMaq(S.maq);
+    const av=D('def_avarias').filter(x=>x.equipamento_id===S.maq).sort((a,b)=>b.reportada_em.localeCompare(a.reportada_em));
+    const iv=D('def_intervencoes').filter(x=>x.equipamento_id===S.maq).sort((a,b)=>b.data.localeCompare(a.data));
+    html+=`<div style="height:16px"></div><div>${card('Ficha: '+esc(eqNome(S.maq)),`Estado: ${pill(estadoMaq(S.maq))} · ${c.h.toFixed(1)} h de trabalho · peças e outros ${mzn(c.pec+c.out)}${g?' · mão de obra '+mzn(c.mo)+' · <b>total '+mzn(c.total)+'</b>':''}`,
+      '<h3 style="margin-top:8px">Avarias</h3>'+list(av,[['Desde',a=>showD(dMz(a.reportada_em))],['Motivo',a=>esc(a.causa||'por diagnosticar')],['Solução',a=>esc(a.solucao||(a.tem_solucao===false?'Sem solução':''))],['Peças',a=>pecasDe(a.id).map(x=>esc(x.peca)+' ×'+x.quantidade+(x.custo_unit_mzn?' · '+mzn(x.custo_unit_mzn*x.quantidade):'')).join('<br>')],['Estado',a=>ESTADO[a.estado]+(a.reparada_em?'<div class="sub" style="margin:0">'+showD(dMz(a.reparada_em))+'</div>':'')]])
+      +'<h3 style="margin-top:16px">Intervenções</h3>'+list(iv,[['Data',x=>showD(x.data)],['Tipo',x=>({corretiva:'Reparação',preventiva:'Preventiva',verificacao:'Verificação'})[x.tipo]],['Horas',x=>x.horas??''],['O que foi feito',x=>esc(x.descricao)],...(g?[['Custo MO',x=>x.horas?mzn(x.horas*custoHora()):'']]:[])]))}</div>`; }
+  return html;
+}
+function exportMaq(rows){
+  const g=isG(); const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.map(r=>({Máquina:eqNome(r.e.id),Estado:r.est==='operacional'?'Operacional':ESTADO[r.est],Avarias:r.nav,Intervenções:r.ni,'Horas Nuro':+r.c.h.toFixed(1),'Peças e outros (MZN)':Math.round(r.c.pec+r.c.out),...(g?{'Mão de obra (MZN)':Math.round(r.c.mo),'Total (MZN)':Math.round(r.c.total)}:{})}))),'Máquinas');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(D('def_avarias').map(a=>({Máquina:eqNome(a.equipamento_id),'Avariada desde':dMz(a.reportada_em),Motivo:a.causa||'',Solução:a.solucao||'',Estado:ESTADO[a.estado],'Reparada em':a.reparada_em?dMz(a.reparada_em):'',Peças:pecasDe(a.id).map(x=>x.peca+' x'+x.quantidade).join('; '),'Custo peças (MZN)':pecasDe(a.id).reduce((s,x)=>s+(Number(x.custo_unit_mzn)||0)*x.quantidade,0),'Outros custos (MZN)':Number(a.custo_outros_mzn)||0}))),'Avarias');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(D('def_intervencoes').map(x=>({Data:x.data,Máquina:eqNome(x.equipamento_id),Tipo:x.tipo,Horas:x.horas,Descrição:x.descricao,...(g?{'Custo MO (MZN)':Math.round((x.horas||0)*custoHora())}:{})}))),'Intervenções');
+  XLSX.writeFile(wb,`Maquinas_DEF_${today()}.xlsx`);
+}
+
+// ---------- Visitas (relatórios) ----------
+function visitas(){
+  const ob=S.visObra||''; const v=D('def_visitas').filter(x=>x.feita&&(!ob||x.obra_id===ob)).sort((a,b)=>(b.data+(b.hora_chegada||'')).localeCompare(a.data+(a.hora_chegada||''))).slice(0,100);
+  const sit={normal:'<span class="pill g">Normal</span>',atencao:'<span class="pill">Atenção</span>',critico:'<span class="pill r">Crítico</span>'};
+  return `<h2>Relatórios de visitas às obras</h2><p class="lead">Feitos pelo Celso depois de cada visita.</p><div class="toolbar"><div style="min-width:280px"><label>Obra</label><select id="visobra"><option value="">Todas</option>${D('def_obras').map(o=>`<option value="${o.id}" ${o.id===ob?'selected':''}>${esc(o.nome)}</option>`).join('')}</select></div></div><div class="card">${list(v,[['Data',x=>showD(x.data)+(x.hora_chegada?'<div class="sub" style="margin:0">'+x.hora_chegada.slice(0,5)+'</div>':'')],['Obra',x=>esc(obraNome(x.obra_id))],['Situação',x=>sit[x.situacao]||''],['Relatório',x=>esc(x.relatorio||'').replace(/\n/g,'<br>')]])}</div>`;
+}
+document.addEventListener('change', e=>{ if(e.target.id==='visobra'){ S.visObra=e.target.value; render(); } });
+
+// ---------- Ajuda ----------
+const H = (t, steps, nota) => `<details class="help"><summary>${t}</summary><div><ol>${steps.map(x=>`<li>${x}</li>`).join('')}</ol>${nota?`<div class="sub">${nota}</div>`:''}</div></details>`;
+const B = x => `<span class="step">${x}</span>`;
+const AJUDA = {
+  geral: [
+    H('1. Entrar na página', [`Abra o navegador (Chrome ou Edge) no computador.`, `Escreva o endereço <b>miguelges-def.github.io/def-kpi</b> e carregue em Enter.`, `Em <b>Utilizador</b> escreva o seu nome de utilizador, só o nome (ex.: <i>carlos</i>, <i>celso</i>, <i>nuro</i>).`, `Em <b>Palavra-passe</b> escreva a palavra-passe que o Gerente lhe deu. Atenção a maiúsculas e minúsculas.`, `Carregue em ${B('Entrar')}. A página abre em <b>O meu dia</b>.`, `A página lembra-se de si. Se o computador for partilhado, carregue em ${B('Sair')} (canto de cima, à direita) quando acabar.`], 'Se aparecer "Utilizador ou palavra-passe errados", confirme o que escreveu. Se continuar, fale com o Gerente.'),
+    H('2. Como funcionam os ecrãs', [`Em cima estão os <b>separadores</b> (O meu dia, Guias, Stock…). Carregue num para mudar de ecrã.`, `Cada ecrã tem <b>cartões</b>. Os cartões com campos para preencher servem para registar; os cartões com tabelas mostram o que já está registado.`, `Para registar: preencha os campos e carregue no botão azul do cartão (ex.: ${B('Registar guia')}). Aparece "Guardado" no canto de baixo.`, `Campos com lista (Obra, Artigo, Fornecedor): comece a escrever e escolha da lista que aparece. Se não estiver na lista, pode escrever o nome completo.`, `Botões brancos com contorno azul nas tabelas (ex.: ${B('Concluído')}, ${B('Marcar pago')}) mudam o estado dessa linha. Alguns pedem uma informação numa janela pequena: escreva e carregue em OK.`, `As datas ficam com o dia de hoje, a não ser que as mude no campo Data.`]),
+    H('3. Enganei-me num registo', [`Não registe outra vez por cima: os registos não se apagam sozinhos.`, `Envie ao Gerente, por WhatsApp, o que está errado (data, ecrã e linha).`, `Só o Gerente pode apagar ou corrigir registos antigos.`]),
+    H('4. Fechar o dia (todos, todos os dias)', [`No ecrã ${B('O meu dia')}, desça até ao cartão <b>Fechar o dia</b>.`, `Preencha os números pedidos e escreva os problemas do dia (se houver).`, `Carregue em ${B('Fechar o dia')}. Carlos e Celso: até às 17h00. Nuro: até às 16h30.`, `Se se esqueceu de algo, pode corrigir e carregar em ${B('Atualizar fecho')} no mesmo dia.`], 'O fecho do dia substitui a mensagem de resumo no WhatsApp e conta para os seus KPIs.'),
+    H('5. Ver os meus KPIs', [`Carregue no separador ${B('Os meus KPIs')}.`, `Em <b>Período</b> escolha "Esta semana" ou "Este mês".`, `Verde = meta cumprida. Vermelho = meta não cumprida. Cinzento = ainda sem dados.`, `Por baixo de cada KPI está de onde vêm os dados. Se estiver vermelho, veja o que falta registar nesse ecrã.`]),
+  ].join(''),
+  assistente: [
+    H('Carlos · Começar o dia', [`Entre na página e abra ${B('O meu dia')}.`, `Veja os quadrados de cima: atividades pendentes, guias sem receção, compras pendentes e compras por pagar. Os números a vermelho são o que tem de resolver.`, `No cartão <b>Atividades de hoje</b> está o que ficou para fazer. Quando acabar uma, carregue em ${B('Concluído')}.`]),
+    H('Carlos · Plano de atividades (substitui o Excel "Plano de Actividades")', [`Abra o separador ${B('Atividades')}.`, `Para planear o dia, no cartão <b>Nova atividade</b>: escolha o dia e o tipo (Despacho, Mecânica, Compra, Inventário, Outro).`, `Em <b>Descrição</b> escreva o que vai fazer. Ex.: "Despacho da guia 24JUL/INT/00821".`, `Em <b>Destino</b> escolha a obra; em <b>Responsável</b> escolha quem faz. Reparações: escolha o tipo Mecânica e o responsável Nuro — aparece no ecrã dele.`, `Carregue em ${B('Adicionar ao plano')}.`, `Quando a atividade estiver feita, carregue em ${B('Concluído')} na tabela <b>Atividades de…</b>.`, `O que ficou de dias anteriores aparece em <b>Pendentes de dias anteriores</b>. Carregue em ${B('Concluído')} ou em ${B('Passar para hoje')}.`, `Para o relatório: escolha o mês e carregue em ${B('Exportar Excel')}.`]),
+    H('Carlos · Compras pendentes', [`No separador ${B('Atividades')}, cartão <b>Compras pendentes</b>.`, `Preencha Cód./guia, destino, item, quantidade e unidade. Carregue em ${B('Adicionar')}.`, `Quando enviar o pedido ao sector de Compras, carregue em ${B('Enviado a Compras')} (tem 24 h depois da aprovação).`, `Quando o material chegar e for entregue, carregue em ${B('Concluído')}.`]),
+    H('Carlos · Guias (substitui o Excel "Relatório Diário de Guias")', [`Abra o separador ${B('Guias')}.`, `No cartão <b>Registar guia</b>, em <b>Tipo de guia</b> escolha <b>Saída</b> (material vai para a obra) ou <b>Devolução</b> (material volta ao armazém).`, `Confirme a <b>Data da guia</b>.`, `Escreva o <b>Número da guia</b> igual ao do Odoo.`, `Em <b>Cliente / Obra</b> comece a escrever o código (ex.: PC4/INT) e escolha da lista.`, `Em <b>Entregue</b> escolha OK se já foi entregue, ou PENDENTE se ainda não.`, `Em <b>Guia assinada recebida</b> escreva o nome de quem assinou. Se ainda não tem a guia assinada, deixe vazio.`, `Carregue em ${B('Registar guia')}.`, `Quando a guia assinada chegar: no cartão <b>Saídas sem receção registada</b> carregue em ${B('Registar receção')} e escreva o nome de quem assinou.`, `Os quadrados de cima mostram o resumo do mês (escolha o mês em <b>Mês</b>). Para o relatório, carregue em ${B('Exportar Excel')}: sai com as folhas Registo Diário e Devoluções, como antes.`], 'KPI: cada guia de saída deve ter o nome de quem recebeu em 48 h.'),
+    H('Carlos · Compras e despesas (substitui o Excel "Relatório de Compras")', [`Abra o separador ${B('Compras')}.`, `No cartão <b>Registar compra ou despesa</b>: data, referência / nº talão (se houver), fornecedor e obra.`, `Em <b>Tipo</b> escolha <b>Compra</b> (a um fornecedor) ou <b>Despesa</b> (vale de caixa, mão de obra).`, `Em <b>Artigo</b> escreva o que comprou com a unidade. Ex.: "GASOLINA (LITROS)".`, `Em <b>Quantidade</b> e <b>Preço unitário</b> escreva só números (sem "L", sem "MT"). O total calcula-se sozinho (só o Gerente vê os totais).`, `Se já está pago, marque <b>Já está pago</b>. Carregue em ${B('Registar')}.`, `Uma linha por artigo: uma factura com 3 artigos são 3 registos.`, `Quando pagar uma compra que estava por pagar, carregue em ${B('Marcar pago')} na tabela.`, `Quando o material chegar do fornecedor, registe-o no cartão <b>Receção de compras</b>: marque se veio com divergência.`, `Para o relatório: escolha o mês e carregue em ${B('Exportar Excel')}.`]),
+    H('Carlos · Stock do armazém (substitui o Excel "Controlo de Stock")', [`Abra o separador ${B('Stock')}.`, `<b>Inventário:</b> em <b>Artigos</b>, procure o artigo (escreva parte do nome e carregue em Enter) ou escolha "Só por contar". Carregue em ${B('Contar')} e escreva a quantidade que contou.`, `<b>Saída de material:</b> no cartão <b>Registar entrada ou saída</b>, escolha Saída, a data, o artigo da lista, a quantidade, o nº da guia e a obra. Carregue em ${B('Registar movimento')}.`, `<b>Entrada de material:</b> igual, mas escolha Entrada e, em vez da obra, o fornecedor.`, `Registe os movimentos no próprio dia, pela ordem das guias.`, `O <b>Stock</b> de cada artigo calcula-se sozinho: contagem + entradas − saídas. Se aparecer <b>Negativo</b>, há um erro de registo ou falta material: confirme e avise o Gerente.`, `Artigo que não está na lista: registe-o no cartão <b>Artigos novos</b> com a descrição completa. O Gerente passa-o para a lista.`, `Para o relatório: ${B('Exportar Excel')} (Painel de Stock, Movimentos e Artigos Novos).`]),
+    H('Carlos · Contagem diária e apoio ao Nuro', [`Em ${B('O meu dia')}, cartão <b>Contagem diária</b>: escolha um artigo, conte-o no armazém e escreva a quantidade. Carregue em ${B('Registar contagem')}. Faça 10 por dia.`, `Se aparecer <b>divergência</b>, volte a contar e, se confirmar, corrija no Stock com ${B('Recontar')}.`, `No cartão <b>Apoio ao Nuro</b> estão as peças que o Nuro pediu. Quando fizer o pedido, carregue em ${B('Pedida')} e escreva o custo se já souber. Quando a peça chegar, carregue em ${B('Recebida')} e escreva o custo real.`]),
+  ].join(''),
+  supervisor: [
+    H('Celso · Começar o dia', [`Entre na página e abra ${B('O meu dia')}.`, `No cartão <b>Plano de visitas de hoje</b>, escolha uma obra e carregue em ${B('Adicionar ao plano')}. Repita para cada obra que vai visitar hoje.`, `As obras ficam com <b>por visitar</b> a vermelho até fazer o relatório.`]),
+    H('Celso · Relatório de cada visita', [`Depois de sair de uma obra, abra o cartão <b>Relatório de visita</b>.`, `Escolha a <b>Obra visitada</b> e escreva a <b>Hora de chegada</b>.`, `Em <b>Situação</b> escolha: Normal (está tudo bem), Precisa de atenção (há algo a resolver) ou Crítico (falta material, equipamento parado, risco).`, `Em <b>Relatório</b> escreva: que equipamentos viu, em que estado estão, que problemas encontrou e o que combinou com o encarregado (nome).`, `Carregue em ${B('Guardar relatório')}. A obra passa a <b>relatório feito</b>.`, `Todos os relatórios ficam no separador ${B('Visitas')}, onde pode escolher uma obra para ver o histórico.`]),
+    H('Celso · Obras novas, uso dos equipamentos e entregas', [`Obra que não está na lista: cartão <b>Nova obra</b>, escreva o nome e carregue em ${B('Registar obra')}.`, `<b>Uso dos equipamentos:</b> escolha a obra e o equipamento, marque se está em uso hoje e carregue em ${B('Registar')}. Faça para cada equipamento que viu.`, `<b>Entregas nas obras:</b> quando o material chegar à obra, carregue em ${B('Entregue e assinada')} e escreva o nome de quem assinou. Se o encarregado não assinou, carregue em ${B('Entregue, sem assinatura')} e volte depois para cobrar a assinatura.`]),
+    H('Celso · Ocorrências e fecho de obras', [`Falta, avaria ou mau uso: cartão <b>Nova ocorrência</b>. Escolha o tipo, a data em que aconteceu, a obra e o equipamento. Nas faltas escreva o valor. Carregue em ${B('Reportar')} no próprio dia.`, `Quando uma obra fecha: cartão <b>Fecho e recolha de obras</b>, escolha a obra, escreva a <b>Data de fecho</b> e carregue em ${B('Guardar')}.`, `Quando todo o equipamento dessa obra voltou ao armazém, escolha a obra outra vez, escreva <b>Recolha completa em</b> e carregue em ${B('Guardar')}.`]),
+  ].join(''),
+  mecanico: [
+    H('Nuro · Primeiro trabalho: inventário das máquinas avariadas', [`Entre na página e abra ${B('O meu dia')}.`, `Vá máquina a máquina na oficina e no armazém. Para cada máquina estragada, no cartão <b>Inventário de máquinas avariadas</b>:`, `Em <b>Máquina</b> comece a escolher pelo código ou nome. Se não estiver na lista, carregue em <b>A máquina não está na lista?</b>, escreva o código e o nome, e carregue em ${B('Adicionar máquina')}.`, `Em <b>Motivo</b> escreva o que está estragado. Ex.: "Motor não arranca: carburador entupido".`, `Em <b>Tem solução?</b> escolha Sim ou Não.`, `Se tem solução, em <b>Solução</b> escreva o que é preciso fazer. Ex.: "Limpar e trocar o kit do carburador".`, `Em <b>Peça</b> escreva a peça a reparar ou substituir e a quantidade. Se souber o preço, escreva o custo.`, `Em <b>Avariada desde</b> ponha a data aproximada em que avariou.`, `Carregue em ${B('Registar máquina avariada')}. A máquina aparece no cartão <b>Máquinas por reparar</b> e a peça aparece ao Carlos para ele pedir.`]),
+    H('Nuro · Reparar uma máquina', [`No cartão <b>Máquinas por reparar</b>, encontre a máquina.`, `Precisa de mais uma peça? Carregue em ${B('+ Peça')}, escreva a peça e a quantidade.`, `Quando começar a reparação, carregue em ${B('Comecei a reparar')}.`, `Quando acabar, carregue em ${B('Reparada')}. A página pergunta: 1) as horas de trabalho; 2) as horas que esperou por peças; 3) outros custos (ex.: serviço de fora). Responda a cada uma e carregue em OK.`, `Se a máquina não tem arranjo, carregue em ${B('Sem solução')} e confirme.`], 'As horas que regista são usadas para calcular o custo de cada reparação.'),
+    H('Nuro · Registar cada intervenção', [`Cada trabalho numa máquina (reparação, preventiva ou verificação) regista-se no cartão <b>Intervenção</b>.`, `Escolha a máquina, o tipo e escreva as <b>Horas de trabalho</b> (ex.: 1,5).`, `Se for a reparação de uma avaria já registada, escolha-a em <b>Avaria</b>.`, `Em <b>O que foi feito</b> descreva o trabalho e carregue em ${B('Registar intervenção')}.`, `Por baixo vê quantas intervenções e horas fez hoje. A meta é pelo menos 3 intervenções por dia.`]),
+    H('Nuro · Checklists, avarias reportadas e preventivas', [`Cada máquina que sai para a obra ou volta: cartão <b>Checklist</b>, escolha a máquina e Saída/Retorno, marque se está em condições ou se voltou com dano, e carregue em ${B('Registar checklist')}.`, `Quando alguém avisa de uma avaria: cartão <b>Nova avaria reportada</b>, escolha a máquina e a hora do aviso e carregue em ${B('Abrir avaria')}. Quando encontrar a causa, carregue em ${B('Causa encontrada')} no cartão Máquinas por reparar (meta: em menos de 4 horas).`, `No cartão <b>Preventivas</b> estão as manutenções previstas. Depois de fazer, carregue em ${B('Feita')} e escreva as horas.`, `No cartão <b>Atividades de mecânica</b> estão as reparações que o Carlos planeou para si. Carregue em ${B('Concluído')} quando terminar.`, `No separador ${B('Máquinas')} vê o relatório de cada máquina: carregue em ${B('Ver ficha')}.`]),
+  ].join(''),
+  gerente: [
+    H('Gerente · Rotina', [`Diariamente: veja os separadores Carlos, Celso e Nuro (o que cada um registou hoje) e o fecho do dia de cada um.`, `Sexta-feira: ${B('Painel KPI')} → Período "Esta semana" → ${B('Exportar Excel')} para a reunião.`, `Mensal: Guias, Compras, Stock e Atividades → escolher o mês → ${B('Exportar Excel')}.`, `Máquinas: estado e custo total de cada máquina (peças + outros + mão de obra do Nuro).`, `Semanal: ${B('Odoo')} → carregar o Excel das transferências para calcular OTIF, tempo de ciclo e rutura.`, `Config.: obras, máquinas (pesadas e valor), plano de preventivas, custo/hora do mecânico e utilizadores.`]),
+  ].join('')
+};
+function ajuda(){ const f=S.perfil.funcao; const own = f==='gerente' ? AJUDA.gerente+AJUDA.assistente+AJUDA.supervisor+AJUDA.mecanico : AJUDA[f];
+  return `<h2>Ajuda – como usar a página</h2><p class="lead">Carregue num título para abrir as instruções passo a passo.</p><div class="grid" style="grid-template-columns:1fr 1fr;align-items:start"><div><h3 style="margin:0 0 8px">Para todos</h3>${AJUDA.geral}</div><div><h3 style="margin:0 0 8px">${f==='gerente'?'Gerente e equipa':'O seu trabalho'}</h3>${own}</div></div>`; }
+
+
+// ---------- Painel (gerente) ----------
+function periodBar(){
+  const o=[['semana','Esta semana'],['semana_ant','Semana passada'],['mes','Este mês'],['mes_ant','Mês passado']];
+  return `<div class="toolbar"><div><label>Período</label><select id="per">${o.map(([k,l])=>`<option value="${k}" ${S.per===k?'selected':''}>${l}</option>`).join('')}<option value="custom" ${S.per==='custom'?'selected':''}>Personalizado</option></select></div><div><label>De</label><input type="date" id="de" value="${S.de}"></div><div><label>Até</label><input type="date" id="ate" value="${S.ate}"></div><div>${A('Exportar Excel',()=>{exportXlsx();return false;},'sm ghost')}</div></div>`;
+}
+document.addEventListener('change', e=>{
+  if(e.target.id==='per'){ if(e.target.value!=='custom') setPeriod(e.target.value); else S.per='custom'; render(); }
+  if(e.target.id==='de'||e.target.id==='ate'){ S[e.target.id]=e.target.value; S.per='custom'; render(); }
+  if(e.target.id==='imp_file') readImport(e.target.files[0]);
+});
+function painel(){
+  const roles = S.perfil.funcao==='gerente' ? ['assistente','supervisor','mecanico'] : [S.perfil.funcao];
+  return `<h2>${S.perfil.funcao==='gerente'?'Painel de KPIs':'Os meus KPIs'}</h2><p class="lead">${showD(S.de)} a ${showD(S.ate)} · verde = meta cumprida · vermelho = não cumprida · cinzento = sem dados</p>${periodBar()}
+  <div class="grid">${roles.map(r=>{ const k=kpiTable(r); return `<div class="card"><h3>${PESSOA[r]}</h3><div class="sub"><span class="score">${k.g}</span> de ${k.t} KPIs com dados cumpridos</div>${k.html}</div>`; }).join('')}</div>`;
+}
+function exportXlsx(){
+  const p={de:S.de,ate:S.ate}; const rows=[];
+  ['assistente','supervisor','mecanico'].forEach(r=>KPI[r].forEach(k=>{ const e=evalKpi(k,p); rows.push({Colaborador:PESSOA[r],KPI:k.nome,Resultado:e.v==null?'':Number(e.v.toFixed(2)),Unidade:k.u==='n1'?'n':k.u,Meta:k.meta,Estado:e.st==='g'?'Cumprido':e.st==='r'?'Não cumprido':'Sem dados',De:S.de,Até:S.ate}); }));
+  const ws=XLSX.utils.json_to_sheet(rows); ws['!cols']=[{wch:34},{wch:38},{wch:10},{wch:8},{wch:10},{wch:14},{wch:11},{wch:11}];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'KPIs'); XLSX.writeFile(wb,`KPIs_DEF_${S.de}_a_${S.ate}.xlsx`);
+}
+
+// ---------- Importar Odoo ----------
+let IMP=null;
+const IMP_F=[['ref','Referência da requisição *'],['obra','Obra'],['data_pedida','Data pedida pela obra *'],['aprovada_em','Data de aprovação'],['entregue_em','Data de entrega'],['qtd_pedida','Qtd. pedida'],['qtd_entregue','Qtd. entregue'],['sem_stock','Linha sem stock (sim/não)']];
+function importar(){
+  let body = `<p class="lead">Exporte do Odoo as transferências para obra (uma linha por artigo) em Excel ou CSV e carregue aqui. As requisições com a mesma referência são atualizadas.</p><input type="file" id="imp_file" accept=".xlsx,.xls,.csv">`;
+  if(IMP){
+    const guess = (k,l)=>IMP.cols.find(c=>c.toLowerCase().includes(l.split(' ')[0].toLowerCase().slice(0,5)))||'';
+    body += `<div class="sub" style="margin-top:12px">${IMP.rows.length} linhas lidas. Indique a coluna de cada campo:</div><div class="grid" style="grid-template-columns:repeat(4,1fr);gap:8px">${IMP_F.map(([k,l])=>`<div><label>${l}</label><select id="map_${k}"><option value="">—</option>${IMP.cols.map(c=>`<option ${guess(k,l)===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`).join('')}</div>${A('Importar',doImport,'')}`;
+  }
+  const r=[...D('def_requisicoes')].sort((a,b)=>(b.data_pedida||'').localeCompare(a.data_pedida||'')).slice(0,15);
+  return `<h2>Importar dados do Odoo</h2>${card('Ficheiro','',body)}<div style="height:16px"></div>${card('Últimas requisições importadas',`${D('def_requisicoes').length} no total.`,list(r,[['Ref.',x=>esc(x.ref)],['Obra',x=>esc(x.obra)],['Pedida',x=>showD(x.data_pedida)],['Aprovada',x=>showDT(x.aprovada_em)],['Entregue',x=>showDT(x.entregue_em)],['Linhas',x=>x.linhas_total],['Sem stock',x=>x.linhas_sem_stock],['Completa',x=>x.completa?'sim':'não']]))}`;
+}
+function readImport(file){
+  if(!file) return; const fr=new FileReader();
+  fr.onload=e=>{ const wb=XLSX.read(e.target.result,{type:'array',cellDates:true}); const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null,raw:true}); IMP={rows,cols:Object.keys(rows[0]||{})}; render(); };
+  fr.readAsArrayBuffer(file);
+}
+function parseDate(v){
+  if(v==null||v==='') return null;
+  if(v instanceof Date) return new Date(v.getTime()-v.getTimezoneOffset()*6e4).toISOString().slice(0,19)+'+02:00';
+  if(typeof v==='number'){ const d=XLSX.SSF.parse_date_code(v); return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}T${String(d.H).padStart(2,'0')}:${String(d.M).padStart(2,'0')}:00+02:00`; }
+  const s=String(v).trim(); let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);
+  if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}T${(m[4]||'12').padStart(2,'0')}:${m[5]||'00'}:00+02:00`;
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/); if(m) return `${m[1]}-${m[2]}-${m[3]}T${m[4]||'12'}:${m[5]||'00'}:00+02:00`;
+  return null;
+}
+async function doImport(){
+  const map={}; IMP_F.forEach(([k])=>map[k]=$('#map_'+k).value);
+  if(!map.ref||!map.data_pedida){ alert('Escolha pelo menos a referência e a data pedida.'); return false; }
+  const by={};
+  IMP.rows.forEach(r=>{ const ref=r[map.ref]; if(ref==null||ref==='') return; const k=String(ref).trim(); const g=by[k]=by[k]||{ref:k,obra:null,data_pedida:null,aprovada_em:null,entregue_em:null,linhas_total:0,linhas_sem_stock:0,completa:true};
+    if(map.obra&&r[map.obra]) g.obra=String(r[map.obra]);
+    const dp=parseDate(r[map.data_pedida]); if(dp) g.data_pedida=dp.slice(0,10);
+    if(map.aprovada_em){ const d=parseDate(r[map.aprovada_em]); if(d) g.aprovada_em=d; }
+    if(map.entregue_em){ const d=parseDate(r[map.entregue_em]); if(d&&(!g.entregue_em||d>g.entregue_em)) g.entregue_em=d; }
+    g.linhas_total++;
+    const qp=map.qtd_pedida?Number(r[map.qtd_pedida])||0:null, qe=map.qtd_entregue?Number(r[map.qtd_entregue])||0:null;
+    const ss=map.sem_stock?/^(s|sim|y|yes|true|1|x)$/i.test(String(r[map.sem_stock]??'').trim()):(qp!=null&&qe!=null&&qe===0&&qp>0);
+    if(ss) g.linhas_sem_stock++;
+    if(qp!=null&&qe!=null&&qe<qp) g.completa=false;
+  });
+  const list=Object.values(by).filter(g=>g.data_pedida).map(g=>({...g,completa:g.completa&&!!g.entregue_em}));
+  if(S.demo){ for(const g of list) await DB.upsert('def_requisicoes',g,'ref'); }
+  else { for(let i=0;i<list.length;i+=500){ const {error}=await sb.from('def_requisicoes').upsert(list.slice(i,i+500),{onConflict:'ref'}); if(error) throw error; } }
+  toast(list.length+' requisições importadas'); IMP=null;
+}
+
+// ---------- Configuração (gerente) ----------
+function config(){
+  const f={assistente:'Assistente Técnico',supervisor:'Supervisor',mecanico:'Mecânico',gerente:'Gerente'};
+  return `<h2>Configuração</h2><p class="lead">Os utilizadores já estão criados: <b>carlos</b>, <b>celso</b> e <b>nuro</b>. Para um colaborador novo, crie-o no Supabase (Authentication → Users → Add user) e escreva aqui o mesmo email.</p><div class="grid">
+  ${card('Custo da mão de obra do mecânico','Usado para calcular o custo de cada reparação. Só o Gerente vê este valor e os custos de mão de obra.', form('ch',[{name:'valor',label:'Custo por hora do Nuro (MZN)',type:'number',required:true,value:custoHora()||''}],'Guardar',v=>DB.upsert('def_config',{chave:'custo_hora_mecanico_mzn',valor:v.valor},'chave')))}
+  ${card('Colaboradores','',list(D('def_perfis'),[['Nome',x=>esc(x.nome)],['Função',x=>f[x.funcao]],['Email',x=>esc(x.email||'—')],['',x=>A('Mudar email',()=>{ const e=prompt('Email de '+x.nome+':',x.email||''); if(e===null) return false; return DB.update('def_perfis',x.id,{email:e.trim().toLowerCase()||null}); })]]))}
+  ${card('Obras',`${D('def_obras').filter(o=>o.ativa).length} ativas.`, form('ob',[{name:'nome',label:'Nova obra',required:true}],'Adicionar obra',v=>DB.insert('def_obras',{...v,ativa:true})) + list([...D('def_obras')].sort((a,b)=>a.nome.localeCompare(b.nome)),[['Obra',o=>esc(o.nome)],['',o=>A(o.ativa?'Desativar':'Ativar',()=>DB.update('def_obras',o.id,{ativa:!o.ativa}))]]))}
+  ${card('Equipamentos','Os pesados contam para a taxa de utilização; o valor conta para a perda/extravio.', form('eq',[[{name:'codigo',label:'Código'},{name:'nome',label:'Nome',required:true}],[{name:'valor_mzn',label:'Valor (MZN)',type:'number'},{name:'pesado',label:'Equipamento pesado',type:'check'}]],'Adicionar equipamento',v=>DB.insert('def_equipamentos',{...v,ativo:true})) + list([...D('def_equipamentos')].sort((a,b)=>(a.codigo||a.nome).localeCompare(b.codigo||b.nome)),[['Equipamento',e=>esc(eqNome(e.id))],['Pesado',e=>e.pesado?'sim':''],['Valor',e=>e.valor_mzn?Number(e.valor_mzn).toLocaleString('pt-PT')+' MZN':''],['',e=>A(e.ativo?'Desativar':'Ativar',()=>DB.update('def_equipamentos',e.id,{ativo:!e.ativo}))]]))}
+  ${card('Plano de preventivas','Datas previstas de manutenção preventiva.', form('pv',[[{name:'equipamento_id',label:'Equipamento',type:'select',options:eqOpt(),required:true},{name:'data_prevista',label:'Data prevista',type:'date',required:true}]],'Adicionar ao plano',v=>DB.insert('def_preventivas',v)) + list(D('def_preventivas').filter(p=>!p.feita_em).sort((a,b)=>a.data_prevista.localeCompare(b.data_prevista)),[['Equipamento',p=>esc(eqNome(p.equipamento_id))],['Prevista',p=>showD(p.data_prevista)]]))}
+  </div>`;
+}
+
+// ---------- utilitários de relatório ----------
+const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+if(!S.mes) S.mes=today().slice(0,7);
+const inMes = d => !!d && (S.mes==='todos' || d.startsWith(S.mes));
+const mesLabel = m => m==='todos'?'Todos os meses':MESES[Number(m.slice(5,7))-1]+' '+m.slice(0,4);
+function mesSel(){ const o=[]; let d=today().slice(0,7)+'-15'; for(let i=0;i<12;i++){ o.push(d.slice(0,7)); d=addDays(d.slice(0,7)+'-01',-1).slice(0,7)+'-15'; } return `<div><label>Mês</label><select id="mes">${o.map(m=>`<option value="${m}" ${S.mes===m?'selected':''}>${mesLabel(m)}</option>`).join('')}<option value="todos" ${S.mes==='todos'?'selected':''}>Todos os meses</option></select></div>`; }
+document.addEventListener('change', e=>{ if(e.target.id==='mes'){ S.mes=e.target.value; render(); } });
+const tiles = arr => `<div class="tiles">${arr.map(([v,l,s,c])=>`<div class="tile ${c||''}"><div class="tv">${v}</div><div class="tl">${l}</div>${s?`<div class="ts">${s}</div>`:''}</div>`).join('')}</div>`;
+const gObra = x => x.obra_texto || obraNome(x.obra_id);
+const uniq = a => [...new Set(a.filter(Boolean).map(x=>String(x).trim()))].sort((x,y)=>x.localeCompare(y));
+const obrasLista = () => uniq([...D('def_obras').filter(o=>o.ativa).map(o=>o.nome), ...D('def_guias').map(g=>g.obra_texto)]);
+function xlsx(nome, sheets){ const wb=XLSX.utils.book_new(); sheets.forEach(([n,rows])=>{ const ws=XLSX.utils.json_to_sheet(rows.length?rows:[{}]); ws['!cols']=Object.keys(rows[0]||{}).map(k=>({wch:Math.max(10,Math.min(45,k.length+4,...rows.slice(0,200).map(r=>String(r[k]??'').length+2)))})); XLSX.utils.book_append_sheet(wb,ws,n.slice(0,31)); }); XLSX.writeFile(wb,nome); }
+const nf = v => v==null||v===''?'':Number(v).toLocaleString('pt-PT',{maximumFractionDigits:2});
+
+// ---------- Guias ----------
+function guias(){
+  const t=today(); const tp=S.gtipo||'saida';
+  const g=D('def_guias').filter(x=>inMes(x.emitida_em));
+  const sai=g.filter(x=>x.tipo==='saida'), dev=g.filter(x=>x.tipo==='devolucao');
+  const semRec=sai.filter(x=>!x.recebida_por), pend=sai.filter(x=>!x.entregue);
+  const by={}; g.forEach(x=>{ const k=gObra(x)||'—'; by[k]=by[k]||{s:0,d:0}; by[k][x.tipo==='saida'?'s':'d']++; });
+  const top=Object.entries(by).sort((a,b)=>b[1].s-a[1].s).slice(0,10);
+  const shown=g.filter(x=>tp==='todas'||x.tipo===tp).sort((a,b)=>(b.emitida_em+b.numero).localeCompare(a.emitida_em+a.numero));
+  const sw=(k,l)=>`<button class="btn sm ${tp===k?'':'ghost'}" data-a="${act(()=>{S.gtipo=k;})}">${l}</button>`;
+  return `<h2>Guias de saída e de devolução</h2><p class="lead">Substitui o Excel "Relatório Diário de Guias". Uma guia = uma linha.</p>
+  <div class="toolbar">${mesSel()}<div>${A('Exportar Excel',()=>{ const m=r=>({'Data da Guia':r.emitida_em,'Número da Guia':r.numero,'Cliente / Obra':gObra(r),'Entregue':r.entregue?'OK':'PENDENTE','Guia Assinada Recebida':r.recebida_por||'','Comentário':r.comentario||''}); xlsx(`Guias_${S.mes}.xlsx`,[['Registo Diário',sai.map(m)],['Devoluções',dev.map(m)],['Por obra',top.map(([k,v])=>({'Cliente / Obra':k,'Saídas':v.s,'Devoluções':v.d}))]]); return false; })}</div></div>
+  ${tiles([[sai.length,'Guias de saída',mesLabel(S.mes)],[dev.length,'Guias de devolução',''],[new Set(sai.map(gObra)).size,'Obras servidas','com pelo menos uma saída'],[semRec.length,'Saídas sem receção','falta o nome de quem assinou',semRec.length?'bad':'ok'],[pend.length,'Saídas pendentes','ainda não entregues',pend.length?'bad':'ok']])}
+  <div class="grid">
+  ${card('Registar guia','Passo a passo na Ajuda → Guias.', form('ng',[[{name:'tipo',label:'Tipo de guia',type:'select',options:[['saida','Saída (vai para a obra)'],['devolucao','Devolução (volta ao armazém)']],value:'saida',required:true},{name:'emitida_em',label:'Data da guia',type:'date',value:t,required:true}],[{name:'numero',label:'Número da guia (Odoo)',required:true},{name:'obra_texto',label:'Cliente / Obra',type:'list',options:obrasLista(),required:true}],[{name:'entregue',label:'Entregue',type:'select',options:[['ok','OK'],['pendente','PENDENTE']],value:'ok',required:true},{name:'recebida_por',label:'Guia assinada recebida (nome)'}],{name:'comentario',label:'Comentário (opcional)'}],'Registar guia',v=>{ const ok=v.entregue==='ok'; return DB.insert('def_guias',{numero:v.numero,tipo:v.tipo,emitida_em:v.emitida_em,obra_texto:v.obra_texto,entregue:ok,entregue_em:ok?v.emitida_em:null,recebida_por:v.recebida_por,assinada_em:v.recebida_por?t:null,comentario:v.comentario}); }))}
+  ${card('Top 10 obras',mesLabel(S.mes), list(top,[['Cliente / Obra',([k])=>esc(k)],['Saídas',([,v])=>v.s],['Devol.',([,v])=>v.d]]))}
+  ${card('Saídas sem receção registada','Cobrar a guia assinada à obra.', list(semRec.slice(0,15),[['Data',x=>showD(x.emitida_em)],['Nº',x=>esc(x.numero)],['Obra',x=>esc(gObra(x))],['',x=>A('Registar receção',()=>{ const n=prompt('Nome de quem recebeu e assinou a guia:'); if(!n) return false; return DB.update('def_guias',x.id,{recebida_por:n.toUpperCase(),assinada_em:t,entregue:true,entregue_em:x.entregue_em||t}); })]]))}
+  </div><div style="height:16px"></div>
+  <div class="card"><div class="toolbar" style="margin:0">${sw('saida','Saídas')}${sw('devolucao','Devoluções')}${sw('todas','Todas')}</div>${list(shown,[['Data',x=>showD(x.emitida_em)],['Nº Guia',x=>esc(x.numero)],['Tipo',x=>x.tipo==='saida'?'Saída':'Devolução'],['Cliente / Obra',x=>esc(gObra(x))],['Entregue',x=>x.entregue?'<span class="pill g">OK</span>':'<span class="pill r">PENDENTE</span> '+A('Entregue',()=>DB.update('def_guias',x.id,{entregue:true,entregue_em:t}))],['Recebida por',x=>x.recebida_por?esc(x.recebida_por):'<span class="pill r">falta</span>'],['Comentário',x=>esc(x.comentario)]])}</div>`;
+}
+
+// ---------- Compras ----------
+function compras(){
+  const t=today(); const c=D('def_compras').filter(x=>inMes(x.data)).sort((a,b)=>b.data.localeCompare(a.data));
+  const sum=a=>a.reduce((s,x)=>s+Number(x.total||0),0);
+  const comp=c.filter(x=>x.tipo==='compra'), desp=c.filter(x=>x.tipo==='despesa'), porPagar=c.filter(x=>!x.pago);
+  const grp=k=>{ const o={}; c.forEach(x=>{ const n=(x[k]||'—').toString().trim().toUpperCase(); o[n]=(o[n]||0)+Number(x.total||0); }); return Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,10); };
+  const rec=D('def_rececoes').filter(x=>inMes(x.data));
+  return `<h2>Compras e despesas</h2><p class="lead">Substitui o Excel "Relatório de Compras". Uma linha por artigo: se a factura tem 3 artigos, são 3 linhas.</p>
+  <div class="toolbar">${mesSel()}<div>${A('Exportar Excel',()=>{ xlsx(`Compras_${S.mes}.xlsx`,[['Compras',c.slice().reverse().map(x=>({'Data':x.data,'Referência / Nº Talão':x.referencia||'','Fornecedor':x.fornecedor||'','Obra':x.obra||'','Tipo (Compra/Despesa)':x.tipo==='compra'?'Compra':'Despesa','Artigo / Descrição':x.artigo,'Quantidade':Number(x.quantidade),'Preço Unitário':Number(x.preco_unit),...(isG()?{'Total':Number(x.total)}:{}),'Documento de Origem / Obs.':x.obs||'','Pago':x.pago?'Sim':'Não'}))],...(isG()?[['Por fornecedor',grp('fornecedor').map(([k,v])=>({Fornecedor:k,'Total (MZN)':Math.round(v)}))],['Por obra',grp('obra').map(([k,v])=>({Obra:k,'Total (MZN)':Math.round(v)}))]]:[])]); return false; })}</div></div>
+  ${isG()?tiles([[mzn(sum(c)),'Total do mês',c.length+' linhas'],[mzn(sum(comp)),'Compras','a fornecedores'],[mzn(sum(desp)),'Despesas','vales de caixa, mão de obra'],[mzn(sum(porPagar)),'Por pagar',porPagar.length+' linhas',porPagar.length?'bad':'ok']]):tiles([[c.length,'Linhas registadas',mesLabel(S.mes)],[comp.length,'Compras',''],[desp.length,'Despesas',''],[porPagar.length,'Por pagar','linhas',porPagar.length?'bad':'ok']])}
+  <div class="grid">
+  ${card('Registar compra ou despesa','Passo a passo na Ajuda → Compras.', form('nc',[[{name:'data',label:'Data',type:'date',value:t,required:true},{name:'referencia',label:'Referência / Nº talão'}],[{name:'fornecedor',label:'Fornecedor',type:'list',options:uniq(D('def_compras').map(x=>x.fornecedor))},{name:'obra',label:'Obra / destino',type:'list',options:uniq([...D('def_compras').map(x=>x.obra),...obrasLista()])}],[{name:'tipo',label:'Tipo',type:'select',options:[['compra','Compra (fornecedor)'],['despesa','Despesa (vale, mão de obra)']],value:'compra',required:true},{name:'artigo',label:'Artigo / descrição (com unidade)',required:true}],[{name:'quantidade',label:'Quantidade (só número)',type:'number',required:true},{name:'preco_unit',label:'Preço unitário (MZN)',type:'number',required:true}],{name:'obs',label:'Documento de origem / obs.'},{name:'pago',label:'Já está pago',type:'check'}],'Registar',v=>DB.insert('def_compras',v)))}
+  ${isG()?card('Por fornecedor',mesLabel(S.mes), list(grp('fornecedor'),[['Fornecedor',([k])=>esc(k)],['Total',([,v])=>mzn(v)]])):''}
+  ${isG()?card('Por obra',mesLabel(S.mes), list(grp('obra'),[['Obra',([k])=>esc(k)],['Total',([,v])=>mzn(v)]])):''}
+  ${card('Receção de compras','Quando o material chega: confere e registe se veio certo.', form('rec',[[{name:'referencia',label:'Referência'},{name:'fornecedor',label:'Fornecedor',type:'list',options:uniq(D('def_compras').map(x=>x.fornecedor))}],{name:'com_divergencia',label:'Veio com divergência (quantidade ou artigo errado)',type:'check'},{name:'notas',label:'Notas'}],'Registar receção',v=>DB.insert('def_rececoes',{...v,data:t}))+`<div class="sub" style="margin-top:10px">${rec.length} receções no mês · ${rec.filter(x=>x.com_divergencia).length} com divergência</div>`)}
+  </div><div style="height:16px"></div>
+  <div class="card">${list(c,[['Data',x=>showD(x.data)],['Ref.',x=>esc(x.referencia)],['Fornecedor',x=>esc(x.fornecedor)],['Obra',x=>esc(x.obra)],['Tipo',x=>x.tipo==='compra'?'Compra':'<span class="pill">Despesa</span>'],['Artigo',x=>esc(x.artigo)],['Qtd',x=>nf(x.quantidade)],['Preço',x=>nf(x.preco_unit)],...(isG()?[['Total',x=>'<b>'+nf(x.total)+'</b>']]:[]),['Obs.',x=>esc(x.obs)],['Pago',x=>x.pago?'<span class="pill g">pago</span>':A('Marcar pago',()=>DB.update('def_compras',x.id,{pago:true}))]])}</div>`;
+}
+
+// ---------- Stock ----------
+function stockCalc(){ const e={},s={}; D('def_movimentos_stock').forEach(m=>{ const o=m.tipo==='entrada'?e:s; o[m.artigo_id]=(o[m.artigo_id]||0)+Number(m.quantidade||0); }); return a=>{ const en=e[a.id]||0, sa=s[a.id]||0; const st=a.contagem==null?(en+sa===0?null:en-sa):Number(a.contagem)+en-sa; return {en,sa,st,estado:st!=null&&st<0?'Negativo':a.contagem==null?'Por contar':st===0?'Sem stock':'OK'}; }; }
+const artLabel = a => (a.codigo?`[${a.codigo}] `:'')+a.nome;
+function findArt(txt){ if(!txt) return null; const m=txt.match(/^\[([^\]]+)\]/); const A_=D('def_artigos'); return (m&&A_.find(a=>a.codigo===m[1]))||A_.find(a=>artLabel(a)===txt||a.nome===txt)||null; }
+function stock(){
+  const t=today(); const calc=stockCalc(); const arts=D('def_artigos');
+  const all=arts.map(a=>({a,...calc(a)}));
+  const qs=(S.stq||'').toLowerCase(), fam=S.stf||'';
+  const filt=all.filter(r=>(!qs||artLabel(r.a).toLowerCase().includes(qs))&&(!fam||(fam==='__neg'?r.estado==='Negativo':fam==='__por'?r.estado==='Por contar':r.a.familia===fam))).sort((x,y)=>(x.a.familia||'').localeCompare(y.a.familia||'')||x.a.nome.localeCompare(y.a.nome));
+  const mov=[...D('def_movimentos_stock')].sort((a,b)=>(b.data+b.criado_em).localeCompare(a.data+a.criado_em));
+  const novos=D('def_artigos_novos');
+  const pill=e=>`<span class="pill ${e==='OK'?'g':e==='Negativo'?'r':''}">${e}</span>`;
+  return `<h2>Controlo de stock – Armazém GES</h2><p class="lead">Substitui o Excel "Controlo de Stock". Stock actual = contagem física + entradas − saídas.</p>
+  <div class="toolbar"><div>${A('Exportar Excel',()=>{ xlsx(`Stock_GES_${t}.xlsx`,[['Painel de Stock',all.map(r=>({'Código':r.a.codigo||'','Artigo':r.a.nome,'Família':r.a.familia||'','Unid.':r.a.unidade||'','Contagem física':r.a.contagem??'','Entradas':r.en,'Saídas':r.sa,'Stock actual':r.st??'','Estado':r.estado,'Observações':r.a.obs||''}))],['Movimentos',mov.map(m=>{ const a=arts.find(x=>x.id===m.artigo_id)||{}; return {'Data':m.data,'Tipo':m.tipo==='entrada'?'Entrada':'Saída','Artigo':artLabel(a),'Código':a.codigo||'','Unid.':a.unidade||'','Quantidade':Number(m.quantidade),'Obra / Fornecedor':m.obra_fornecedor||'','Nº Guia / Documento':m.documento||'','Responsável':m.responsavel||'','Observações':m.obs||''}; })],['Artigos Novos',novos.map(n=>({'Data':n.data,'Artigo':n.descricao,'Código':n.codigo||'','Unid.':n.unidade||'','Qtd bom estado':n.qtd_bom??'','Qtd estragada':n.qtd_estragada??'','Onde está':n.local||'','Observações':n.obs||'','Tratado pelo DEF':n.tratado?'Sim':'Não'}))]]); return false; })}</div></div>
+  ${tiles([[arts.length,'Artigos na lista',''],[all.filter(r=>r.a.contagem!=null).length,'Já contados',Math.round(all.filter(r=>r.a.contagem!=null).length/Math.max(1,arts.length)*100)+'% do inventário'],[all.filter(r=>r.estado==='Negativo').length,'Stock negativo','verificar',all.some(r=>r.estado==='Negativo')?'bad':'ok'],[mov.filter(m=>m.tipo==='entrada').length,'Entradas registadas',''],[mov.filter(m=>m.tipo==='saida').length,'Saídas registadas',''],[novos.filter(n=>!n.tratado).length,'Artigos novos','por tratar']])}
+  <div class="grid">
+  ${card('Registar entrada ou saída','Uma linha por artigo e por guia. Escreva parte do nome e escolha da lista.', form('mv',[[{name:'tipo',label:'Tipo',type:'select',options:[['saida','Saída'],['entrada','Entrada']],value:'saida',required:true},{name:'data',label:'Data',type:'date',value:t,required:true}],{name:'artigo',label:'Artigo (escolher da lista)',type:'list',options:arts.map(artLabel),required:true},[{name:'quantidade',label:'Quantidade',type:'number',required:true},{name:'documento',label:'Nº guia / documento'}],{name:'obra_fornecedor',label:'Obra (saída) ou fornecedor (entrada)',type:'list',options:obrasLista()},{name:'obs',label:'Observações'}],'Registar movimento',v=>{ const a=findArt(v.artigo); if(!a) throw new Error('Artigo não encontrado na lista. Escolha da lista ou registe-o em "Artigos novos".'); return DB.insert('def_movimentos_stock',{data:v.data,tipo:v.tipo,artigo_id:a.id,quantidade:v.quantidade,documento:v.documento,obra_fornecedor:v.obra_fornecedor,obs:v.obs,responsavel:S.perfil.nome}); }))}
+  ${card('Últimos movimentos','', list(mov.slice(0,12),[['Data',m=>showD(m.data)],['Tipo',m=>m.tipo==='entrada'?'<span class="pill g">Entrada</span>':'<span class="pill">Saída</span>'],['Artigo',m=>esc(artLabel(arts.find(x=>x.id===m.artigo_id)||{nome:''}))],['Qtd',m=>nf(m.quantidade)],['Obra / doc.',m=>esc(m.obra_fornecedor||'')+(m.documento?' · '+esc(m.documento):'')]]))}
+  ${card('Artigos novos','Encontrou no armazém um artigo que não está na lista? Registe-o aqui.', form('an',[{name:'descricao',label:'Artigo (descrição completa: marca, medida)',required:true},[{name:'codigo',label:'Código (se tiver etiqueta)'},{name:'unidade',label:'Unid.',value:'un'}],[{name:'qtd_bom',label:'Qtd em bom estado',type:'number'},{name:'qtd_estragada',label:'Qtd estragada',type:'number'}],{name:'local',label:'Onde está no armazém'}],'Registar artigo novo',v=>DB.insert('def_artigos_novos',{...v,data:t,tratado:false})) + list(novos.filter(n=>!n.tratado),[['Artigo',n=>esc(n.descricao)],['Bom',n=>nf(n.qtd_bom)],['Estrag.',n=>nf(n.qtd_estragada)],['',n=>isG()?A('Passar para a lista',async()=>{ await DB.insert('def_artigos',{codigo:n.codigo||null,nome:n.descricao.toUpperCase(),familia:null,unidade:n.unidade||'un',contagem:(Number(n.qtd_bom)||0),contado_em:t}); await DB.update('def_artigos_novos',n.id,{tratado:true}); }):'']]))}
+  </div><div style="height:16px"></div>
+  <div class="card"><h3>Artigos</h3><div class="toolbar" style="margin:8px 0 0"><div style="min-width:280px"><label>Procurar (Enter)</label><input id="stq" value="${esc(S.stq||'')}" placeholder="nome ou código"></div><div style="min-width:240px"><label>Mostrar</label><select id="stf"><option value="">Todas as famílias</option>${uniq(arts.map(a=>a.familia)).map(f=>`<option ${fam===f?'selected':''}>${esc(f)}</option>`).join('')}<option value="__por" ${fam==='__por'?'selected':''}>Só por contar</option><option value="__neg" ${fam==='__neg'?'selected':''}>Só stock negativo</option></select></div><div class="sub" style="margin:0 0 8px">${filt.length} artigos${filt.length>150?' (mostra 150; use a procura)':''}</div></div>
+  ${list(filt.slice(0,150),[['Código',r=>esc(r.a.codigo)],['Artigo',r=>esc(r.a.nome)],['Família',r=>esc(r.a.familia)],['Unid.',r=>esc(r.a.unidade)],['Contagem',r=>r.a.contagem??''],['Entr.',r=>r.en||''],['Saídas',r=>r.sa||''],['Stock',r=>'<b>'+(r.st??'')+'</b>'],['Estado',r=>pill(r.estado)],['',r=>A(r.a.contagem==null?'Contar':'Recontar',()=>{ const q=prompt(`Contagem física de "${r.a.nome}" (as entradas e saídas já registadas continuam a contar):`, r.a.contagem??''); if(q===null||q==='') return false; return DB.update('def_artigos',r.a.id,{contagem:Number(q),contado_em:t}); })]])}</div>`;
+}
+document.addEventListener('change', e=>{ if(e.target.id==='stq'){ S.stq=e.target.value; render(); } if(e.target.id==='stf'){ S.stf=e.target.value; render(); } });
+
+// ---------- Plano de atividades ----------
+const TIPO_AT={despacho:'Despacho',mecanica:'Mecânica',compra:'Compra',inventario:'Inventário',outro:'Outro'};
+function atividades(){
+  const t=today(); const d=S.atd||t;
+  const doDia=D('def_atividades').filter(x=>x.data===d).sort((a,b)=>a.tipo.localeCompare(b.tipo));
+  const atras=D('def_atividades').filter(x=>x.estado==='pendente'&&x.data<d).sort((a,b)=>a.data.localeCompare(b.data));
+  const cp=D('def_pedidos_compra').filter(x=>x.estado==='pendente').sort((a,b)=>(a.aprovado_em||'').localeCompare(b.aprovado_em||''));
+  const done=x=>x.estado==='concluido'?'<span class="pill g">concluído</span>':A('Concluído',()=>DB.update('def_atividades',x.id,{estado:'concluido',concluido_em:t}));
+  const cols=[['Tipo',x=>TIPO_AT[x.tipo]],['Descrição',x=>esc(x.descricao)+(x.obs?'<div class="sub" style="margin:0">'+esc(x.obs)+'</div>':'')],['Destino',x=>esc(x.destino)],['Responsável',x=>esc(x.responsavel)],['',done]];
+  return `<h2>Plano de atividades</h2><p class="lead">Substitui o Excel "Plano de Actividades". O que fica pendente passa para os dias seguintes até ser concluído.</p>
+  <div class="toolbar"><div><label>Dia</label><input type="date" id="atd" value="${d}"></div><div>${A('Exportar Excel',()=>{ const m=S.mes; xlsx(`Plano_Atividades_${m}.xlsx`,[['Atividades',D('def_atividades').filter(x=>inMes(x.data)).sort((a,b)=>a.data.localeCompare(b.data)).map(x=>({DATA:x.data,'Tipo de Atividade':TIPO_AT[x.tipo],'Descrição / Detalhe':x.descricao,'Destino / Setor':x.destino||'','Responsável':x.responsavel||'','Estado':x.estado==='concluido'?'CONCLUIDO':'PENDENTE','Observações':x.obs||''}))],['Compras pendentes',D('def_pedidos_compra').map(x=>({'Cod/guia':x.referencia||'','Item/Material':x.item||x.descricao||'','Quantidade':x.quantidade??'','Unidade':x.unidade||'','Destino / Obra':x.destino||'','Status':x.estado==='concluido'?'CONCLUIDO':'Pendente','Enviado a Compras':x.enviado_em||'','Obs':x.obs||''}))]]); return false; })}</div>${mesSel()}</div>
+  ${tiles([[doDia.length,'Atividades do dia',showD(d)],[doDia.filter(x=>x.estado==='concluido').length,'Concluídas',''],[atras.length,'Pendentes de dias anteriores','',atras.length?'bad':'ok'],[cp.length,'Compras pendentes','',cp.length?'bad':'ok']])}
+  <div class="grid">
+  ${card('Nova atividade','Planeie o dia: despachos, reparações, compras, inventário.', form('na',[[{name:'data',label:'Dia',type:'date',value:d,required:true},{name:'tipo',label:'Tipo',type:'select',options:Object.entries(TIPO_AT),value:'despacho',required:true}],{name:'descricao',label:'Descrição (ex.: Despacho da guia 24JUL/INT/00821)',type:'textarea',required:true},[{name:'destino',label:'Destino / setor',type:'list',options:obrasLista()},{name:'responsavel',label:'Responsável',type:'select',options:D('def_perfis').map(p=>[p.nome,p.nome])}],{name:'obs',label:'Observações'}],'Adicionar ao plano',v=>DB.insert('def_atividades',{...v,estado:'pendente'})))}
+  ${card('Compras pendentes','Material pedido pelas obras ou pelo Nuro que ainda não chegou.', form('cpn',[[{name:'referencia',label:'Cód. / guia'},{name:'destino',label:'Destino / obra',type:'list',options:obrasLista()}],{name:'item',label:'Item / material',required:true},[{name:'quantidade',label:'Quantidade',type:'number',required:true},{name:'unidade',label:'Unidade',value:'un'}]],'Adicionar',v=>DB.insert('def_pedidos_compra',{...v,descricao:v.item,aprovado_em:t,estado:'pendente'})) + list(cp,[['Item',x=>esc(x.item||x.descricao)+' ×'+nf(x.quantidade)+' '+esc(x.unidade||'')+(x.obs?'<div class="sub" style="margin:0">'+esc(x.obs)+'</div>':'')],['Destino',x=>esc(x.destino)],['Desde',x=>showD(x.aprovado_em)],['',x=>`<div style="display:flex;flex-direction:column;gap:4px">${x.enviado_em?'<span class="pill">enviado '+showD(x.enviado_em)+'</span>':A('Enviado a Compras',()=>DB.update('def_pedidos_compra',x.id,{enviado_em:t,aprovado_em:x.aprovado_em||t}))}${A('Concluído',()=>DB.update('def_pedidos_compra',x.id,{estado:'concluido'}))}</div>`]]),'wide')}
+  </div><div style="height:16px"></div>
+  ${card('Atividades de '+showD(d),'', list(doDia,cols))}
+  <div style="height:16px"></div>
+  ${card('Pendentes de dias anteriores',`${atras.length} por concluir.`, list(atras,[['Dia',x=>showD(x.data)],...cols.slice(0,4),['',x=>A('Concluído',()=>DB.update('def_atividades',x.id,{estado:'concluido',concluido_em:t}))+' '+A('Passar para '+(d===t?'hoje':showD(d)),()=>DB.update('def_atividades',x.id,{data:d}))]]))}`;
+}
+document.addEventListener('change', e=>{ if(e.target.id==='atd'){ S.atd=e.target.value; render(); } });
+
+// ---------- navegação ----------
+function tabs(){
+  const f=S.perfil.funcao;
+  if(f==='gerente') return [['painel','Painel KPI'],['assistente','Carlos'],['supervisor','Celso'],['mecanico','Nuro'],['atividades','Atividades'],['guias','Guias'],['compras','Compras'],['stock','Stock'],['maquinas','Máquinas'],['visitas','Visitas'],['importar','Odoo'],['config','Config.'],['ajuda','Ajuda']];
+  if(f==='assistente') return [['dia','O meu dia'],['atividades','Atividades'],['guias','Guias'],['compras','Compras'],['stock','Stock'],['maquinas','Máquinas'],['painel','Os meus KPIs'],['ajuda','Ajuda']];
+  if(f==='supervisor') return [['dia','O meu dia'],['visitas','Visitas'],['guias','Guias'],['painel','Os meus KPIs'],['ajuda','Ajuda']];
+  return [['dia','O meu dia'],['maquinas','Máquinas'],['stock','Stock'],['painel','Os meus KPIs'],['ajuda','Ajuda']];
+}
+async function render(){
+  FORMS={}; ACT={};
+  if(!S.perfil){ return renderLogin(); }
+  const v=S.view; let html='';
+  const f=S.perfil.funcao;
+  const dia = r => r==='assistente'?diaAssistente():r==='supervisor'?diaSupervisor():diaMecanico();
+  if(v==='painel') html=painel();
+  else if(v==='dia') html=`<h2>O meu dia</h2><p class="lead">${showD(today())} · tudo o que fizer hoje fica registado aqui.</p>`+dia(f);
+  else if(['assistente','supervisor','mecanico'].includes(v)) html=`<h2>${PESSOA[v]}</h2><p class="lead">Registos de hoje, ${showD(today())}. Pode registar em nome do colaborador.</p>`+dia(v);
+  else if(v==='importar') html=importar();
+  else if(v==='config') html=config();
+  else if(v==='maquinas') html=maquinas();
+  else if(v==='visitas') html=visitas();
+  else if(v==='ajuda') html=ajuda();
+  else if(v==='guias') html=guias();
+  else if(v==='compras') html=compras();
+  else if(v==='stock') html=stock();
+  else if(v==='atividades') html=atividades();
+  $('#app').innerHTML = `<header><h1>DEF</h1><nav>${tabs().map(([k,l])=>`<button class="${S.view===k?'on':''}" data-a="${act(()=>{S.view=k;})}">${l}</button>`).join('')}</nav><div class="who">${S.demo?demoSwitch():''}<span>${esc(S.perfil.nome)}</span>${A('Sair',()=>{ if(!S.demo&&sb) sb.auth.signOut(); S.perfil=null; S.demo=false; })}</div></header><main>${S.demo?'<div class="banner">Modo demonstração: dados de exemplo, nada é guardado no Supabase.</div>':''}${html}</main>`;
+}
+function demoSwitch(){ const o=[['gerente','Ver como Andrés (Gerente)'],['assistente','Ver como Carlos'],['supervisor','Ver como Celso'],['mecanico','Ver como Nuro']]; return `<select id="demorole" style="width:auto">${o.map(([k,l])=>`<option value="${k}" ${S.perfil.funcao===k?'selected':''}>${l}</option>`).join('')}</select>`; }
+document.addEventListener('change', e=>{ if(e.target.id==='demorole'){ S.perfil=DEMO.def_perfis.find(p=>p.funcao===e.target.value); S.view=S.perfil.funcao==='gerente'?'painel':'dia'; render(); } });
+
+function renderLogin(err){
+  FORMS={}; ACT={};
+  $('#app').innerHTML = `<div class="login card"><h2>DEF · Registo diário e KPIs</h2><p class="lead">Entre com o seu utilizador e palavra-passe.</p><form id="login"><label>Utilizador</label><input type="text" name="email" required autocomplete="username" placeholder="ex.: nuro"><label>Palavra-passe</label><input type="password" name="pw" required><button class="btn" style="width:100%">Entrar</button></form>${err?`<div class="err">${esc(err)}</div>`:''}<div style="text-align:center;margin-top:14px"><button class="lnk" data-a="${act(startDemo)}">Ver demonstração</button></div></div>`;
+}
+document.addEventListener('submit', async e=>{
+  if(e.target.id!=='login') return; e.preventDefault();
+  if(!sb) return renderLogin('Sem ligação ao servidor.');
+  let u=e.target.email.value.trim().toLowerCase(); if(!u.includes('@')) u+='@def.local';
+  const {error}=await sb.auth.signInWithPassword({email:u,password:e.target.pw.value});
+  if(error) return renderLogin('Utilizador ou palavra-passe errados.');
+  await afterLogin();
+});
+async function afterLogin(){
+  const {data:{user}}=await sb.auth.getUser(); if(!user) return renderLogin();
+  const {data:fn}=await sb.rpc('def_funcao');
+  if(!fn){ await sb.auth.signOut(); return renderLogin('Este utilizador não tem acesso. Peça ao Gerente.'); }
+  await load();
+  S.perfil = D('def_perfis').find(p=>(p.email||'').toLowerCase()===user.email.toLowerCase()) || {nome:user.email,funcao:fn};
+  S.view = fn==='gerente'?'painel':'dia'; render();
+}
+
+// ---------- demonstração ----------
+let DEMO={};
+function startDemo(){
+  S.demo=true; const t=today(); const id=()=>crypto.randomUUID(); const R=n=>Math.floor(Math.random()*n);
+  const obras=['Escritórios Sommerschield','INSS Matola','Edifício 24 de Julho','Escola Básica de Picoco','UIR Katembe','Polana Caniço 4'].map(n=>({id:id(),nome:n,ativa:true}));
+  obras[5].data_fecho=addDays(t,-12);
+  const eqs=[['BET-01','Betoneira 350 L',true,180000],['GER-02','Gerador 20 kVA',true,450000],['COMP-01','Compactador de placa',true,120000],['MART-03','Martelo demolidor',false,65000],['VIB-02','Vibrador de betão',false,38000],['REB-01','Rebarbadora 230 mm',false,9000],['BOM-01','Bomba de água 3"',true,52000],['SER-01','Serra circular',false,40000]].map(([c,n,p,v])=>({id:id(),codigo:c,nome:n,pesado:p,valor_mzn:v,ativo:true}));
+  const D0={def_perfis:[{id:id(),nome:'Andrés Miguel',funcao:'gerente',email:'demo'},{id:id(),nome:'Carlos Matola',funcao:'assistente'},{id:id(),nome:'Celso Uamusse',funcao:'supervisor'},{id:id(),nome:'Nuro Chambal',funcao:'mecanico'}],def_obras:obras,def_equipamentos:eqs};
+  TABLES.forEach(tb=>D0[tb]=D0[tb]||[]);
+  const ts=(d,h)=>`${d}T${String(Math.floor(h)).padStart(2,'0')}:${String(Math.round((h%1)*60)).padStart(2,'0')}:00+02:00`;
+  for(let i=34;i>=0;i--){
+    const d=addDays(t,-i); const w=new Date(d+'T12:00:00Z').getUTCDay(); if(w===0||w===6) continue; const ob=()=>obras[R(5)].id;
+    for(let k=0;k<3;k++){ const ap=ts(d,8+R(4)); const late=Math.random()<.15; const ent=i===0&&k===2?null:ts(late?addDays(d,1):d,13+R(4)); D0.def_requisicoes.push({id:id(),ref:`WH/OUT/${d.replace(/-/g,'')}-${k}`,obra:obras[R(5)].nome,data_pedida:d,aprovada_em:ap,entregue_em:ent,linhas_total:4+R(4),linhas_sem_stock:Math.random()<.2?1:0,completa:!!ent&&Math.random()>.08}); }
+    for(let k=0;k<8+R(3);k++) { const s=10+R(40); D0.def_contagens.push({id:id(),data:d,artigo:'Artigo '+(100+R(300)),qtd_sistema:s,qtd_contada:Math.random()<.05?s-1:s}); }
+    for(let k=0;k<3;k++){ const e=d; const ok=i>1; const dv=k===2&&Math.random()<.5; const cod=['PC4/INT','24JUL/INT','MTLMS/INT','ESCSM/INT','UIRK/INT','INSSI/INT'][R(6)]; const rec=(ok&&Math.random()>.08)?['NELSON CHAMBAL','EDGAR','AMADE AMISSE','CAPTINE'][R(4)]:null; D0.def_guias.push({id:id(),numero:String(1300+i*3+k),tipo:dv?'devolucao':'saida',obra_texto:cod,emitida_em:e,entregue:ok||Math.random()<.5,entregue_em:ok?e:null,recebida_por:rec,assinada_em:rec?addDays(e,R(3)):null,comentario:null}); }
+    if(Math.random()<.4) D0.def_rececoes.push({id:id(),data:d,referencia:'REC-'+R(999),fornecedor:'Fornecedor '+'ABC'[R(3)],com_divergencia:Math.random()<.1});
+    if(Math.random()<.5) D0.def_pedidos_compra.push({id:id(),referencia:'BO00'+R(999),item:['Discos de corte 230mm','Luvas de proteção','Carrinha de mão','Projector LED 150W'][R(4)],descricao:'Material',quantidade:1+R(10),unidade:'un',destino:obras[R(5)].nome,estado:i>5?'concluido':'pendente',aprovado_em:d,enviado_em:i===0?null:(Math.random()<.9?d:addDays(d,2))});
+    for(let k=0;k<R(4);k++) D0.def_compras.push({id:id(),data:d,referencia:R(2)?String(2000+R(500)):null,fornecedor:['KAMAL','GALP','INGCO MAPUTO','FERRAGENS DA BAIXA'][R(4)],obra:obras[R(5)].nome,tipo:R(5)?'compra':'despesa',artigo:['GASOLINA (LITROS)','DIESEL (LITROS)','DISCO DE CORTE 230MM','LUVAS DE PROTEÇÃO (PAR)','MANGUEIRA 25MM (METROS)'][R(5)],quantidade:1+R(30),preco_unit:[93.69,116.5,85,120,29][R(5)],get total(){return this.quantidade*this.preco_unit},obs:'factura de compra',pago:Math.random()<.8});
+    if(i<3) ['Despacho da guia 24JUL/INT/00'+(800+i),'Despacho da guia PC4/INT/0'+(1400+i),'Inventário da prateleira de discos'].forEach((x,k)=>D0.def_atividades.push({id:id(),data:d,tipo:k===2?'inventario':'despacho',descricao:x,destino:k===2?'Armazém':obras[R(5)].nome,responsavel:'Carlos Matola',estado:i>0&&Math.random()<.7?'concluido':'pendente'}));
+    if(i<2) D0.def_atividades.push({id:id(),data:d,tipo:'mecanica',descricao:'Reparação da placa compactadora DONGCHENG',destino:'GESJ',responsavel:'Nuro Chambal',estado:'pendente',obs:'Falta correia para a conclusão'});
+    const sr=3+R(4);
+    if(i>0){ D0.def_fechos.push({id:id(),data:d,funcao:'assistente',enviado_em:ts(d,Math.random()<.85?16.5:17.6),movimentos_total:12,movimentos_registados:Math.random()<.8?12:11,saidas_retornos:sr});
+      D0.def_fechos.push({id:id(),data:d,funcao:'supervisor',enviado_em:ts(d,Math.random()<.9?16.7:18),problemas:''});
+      D0.def_fechos.push({id:id(),data:d,funcao:'mecanico',enviado_em:ts(d,Math.random()<.8?16:17)}); }
+    obras.slice(0,4).forEach(o=>{ const f=i===0?Math.random()<.5:Math.random()<.9; const st=['normal','normal','atencao','critico'][R(4)]; D0.def_visitas.push({id:id(),data:d,obra_id:o.id,feita:f,hora_chegada:f?`${8+R(8)}:${R(2)?'00':'30'}`:null,situacao:f?st:null,relatorio:f?{normal:'Betoneira e gerador em uso. Sem problemas.',atencao:'Vibrador parado há 3 dias; encarregado vai devolver.',critico:'Falta uma rebarbadora. Encarregado não sabe onde está.'}[st]:null}); });
+    eqs.slice(0,7).forEach((e,j)=>{ if(j===6&&i<10){ D0.def_utilizacao.push({id:id(),data:d,obra_id:obras[2].id,equipamento_id:e.id,em_uso:false}); return; } D0.def_utilizacao.push({id:id(),data:d,obra_id:obras[j%5].id,equipamento_id:e.id,em_uso:Math.random()<.75}); });
+    for(let k=0;k<sr-(Math.random()<.2?1:0);k++) D0.def_checklists.push({id:id(),data:d,equipamento_id:eqs[R(8)].id,tipo:k%2?'retorno':'saida',ok:true,com_dano:k%2&&Math.random()<.12});
+    for(let k=0;k<2+R(3);k++) D0.def_intervencoes.push({id:id(),data:d,equipamento_id:eqs[R(8)].id,tipo:['preventiva','verificacao'][R(2)],horas:[0.5,1,2][R(3)],descricao:'Verificação geral e lubrificação'});
+    if(Math.random()<.3&&i>3){ const rep=ts(d,8+R(3)); const dg=new Date(Date.parse(rep)+(1+R(6))*36e5).toISOString(); const e=eqs[R(8)]; const aid=id(); const causa=['Correia partida','Filtro entupido','Cabo danificado'][R(3)]; D0.def_avarias.push({id:aid,equipamento_id:e.id,reportada_em:rep,diagnostico_em:dg,causa,solucao:'Substituir peça',tem_solucao:true,estado:'reparada',reparada_em:new Date(Date.parse(dg)+(4+R(30))*36e5).toISOString(),horas_espera_pecas:R(3)?0:12,custo_outros_mzn:0}); D0.def_pecas.push({id:id(),avaria_id:aid,equipamento_id:e.id,peca:causa.split(' ')[0],quantidade:1,custo_unit_mzn:800+R(4000),estado:'aplicada'}); D0.def_intervencoes.push({id:id(),data:d,equipamento_id:e.id,tipo:'corretiva',horas:1+R(5),avaria_id:aid,descricao:'Reparação: '+causa}); }
+    if(Math.random()<.3) D0.def_ocorrencias.push({id:id(),data_ocorrencia:d,reportada_em:Math.random()<.85?d:addDays(d,1),obra_id:ob(),tipo:['falta','avaria','mau_uso'][R(3)],valor_mzn:3000+R(9000),descricao:'Exemplo'});
+  }
+  for(let i=-20;i<=10;i+=3) D0.def_preventivas.push({id:id(),equipamento_id:eqs[R(8)].id,data_prevista:addDays(t,i),feita_em:i<0&&Math.random()<.85?addDays(t,i):null});
+  [['GER-02','Bobinagem do alternador queimada','Rebobinar o alternador','Bobinagem do alternador',1,18000,'em_reparacao','pedida'],['COMP-01','Motor não arranca: carburador entupido','Limpar e trocar o kit do carburador','Kit de reparação do carburador',1,2500,'avariada','necessaria'],['MART-03','Corpo partido','',null,0,0,'sem_solucao',null]].forEach(([c,causa,sol,pc,q,cu,est,pe])=>{ const e=eqs.find(x=>x.codigo===c); const aid=id(); D0.def_avarias.push({id:aid,equipamento_id:e.id,reportada_em:ts(addDays(t,-6),9),diagnostico_em:ts(addDays(t,-6),11),causa,solucao:sol,tem_solucao:est!=='sem_solucao',estado:est,horas_espera_pecas:0,custo_outros_mzn:0}); if(pc) D0.def_pecas.push({id:id(),avaria_id:aid,equipamento_id:e.id,peca:pc,quantidade:q,custo_unit_mzn:pe==='pedida'?cu:null,estado:pe}); });
+  D0.def_config=[{chave:'custo_hora_mecanico_mzn',valor:96}];
+  const fams=['Máquinas e equipamentos','Ferramentas manuais','Discos, brocas e acessórios','EPI e segurança'];
+  ['BALANÇA DIGITAL','COMPACTADORA MANUAL (XIMASSO)','TRINCHA (100MM)','REGUA DE ALUMINIO (2.0m)','VASSOURA INDUSTRIAL','DISCO DE CORTE INOX 115MM','BROCA SDS 10MM','LUVAS DE PROTEÇÃO','CAPACETE BRANCO','MARTELO 500G','ESCADA MULTIFUNCIONAL (3.30m)','CRESCENTE P/ PINTURA 2.5M'].forEach((n,k)=>D0.def_artigos.push({id:id(),codigo:'EQP-'+(100+k*7),nome:n,familia:fams[k%4],unidade:'un',contagem:k%5===4?null:5+R(30)}));
+  D0.def_artigos.slice(0,8).forEach((a,k)=>D0.def_movimentos_stock.push({id:id(),data:addDays(t,-R(10)),tipo:k%3?'saida':'entrada',artigo_id:a.id,quantidade:1+R(4),obra_fornecedor:k%3?'PC4/INT':'INGCO MAPUTO',documento:String(1400+k),responsavel:'Carlos Matola',criado_em:new Date().toISOString()}));
+  D0.def_movimentos_stock.push({id:id(),data:t,tipo:'saida',artigo_id:D0.def_artigos[4].id,quantidade:(D0.def_artigos[4].contagem||0)+3,obra_fornecedor:'QFADM/INT',documento:'4',responsavel:'Carlos Matola',criado_em:new Date().toISOString()});
+  D0.def_artigos_novos.push({id:id(),data:t,descricao:'Serra tico-tico Bosch 650W',unidade:'un',qtd_bom:1,qtd_estragada:0,local:'Prateleira 3',tratado:false});
+  DEMO=D0; S.data=D0; S.perfil=D0.def_perfis[0]; S.view='painel'; setPeriod('mes');
+}
+
+(async()=>{
+  if(sb){ const {data:{session}}=await sb.auth.getSession(); if(session){ try{ return await afterLogin(); }catch(e){} } }
+  renderLogin();
+})();
+</script>
+</body>
+</html>
