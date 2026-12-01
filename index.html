@@ -768,14 +768,14 @@ document.addEventListener('change', e=>{ if(e.target.id==='demorole'){ S.perfil=
 
 function renderLogin(err){
   FORMS={}; ACT={};
-  $('#app').innerHTML = `<div class="login card"><img src="${LOGO}" alt="GES"><h2>DEF · Departamento de Ferramentas e Equipamentos</h2><p class="lead">Entre com o seu utilizador e palavra-passe.</p><form id="login"><label>Utilizador</label><input type="text" name="email" required autocomplete="username" placeholder="ex.: nuro"><label>Palavra-passe</label><input type="password" name="pw" required><button class="btn" style="width:100%">Entrar</button></form>${err?`<div class="err">${esc(err)}</div>`:''}<div style="text-align:center;margin-top:14px"><button class="lnk" data-a="${act(startDemo)}">Ver demonstração</button></div></div>`;
+  $('#app').innerHTML = `<div class="login card"><img src="${LOGO}" alt="GES"><h2>DEF · Departamento de Ferramentas e Equipamentos</h2><p class="lead">Entre com o seu utilizador e palavra-passe.</p><form id="login"><label>Utilizador</label><input type="text" name="email" required autocomplete="username" placeholder="ex.: nuro"><label>Palavra-passe</label><input type="password" name="pw" id="pw" required autocomplete="current-password"><label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:6px 0 10px"><input type="checkbox" style="width:auto;margin:0" onchange="document.getElementById('pw').type=this.checked?'text':'password'"> Mostrar palavra-passe</label><button class="btn" style="width:100%">Entrar</button></form>${err?`<div class="err">${esc(err)}</div>`:''}<div style="text-align:center;margin-top:14px"><button class="lnk" data-a="${act(startDemo)}">Ver demonstração</button></div></div>`;
 }
 document.addEventListener('submit', async e=>{
   if(e.target.id!=='login') return; e.preventDefault();
   if(!sb) return renderLogin('Sem ligação ao servidor.');
   let u=e.target.email.value.trim().toLowerCase(); if(!u.includes('@')) u+='@def.local';
-  const {error}=await sb.auth.signInWithPassword({email:u,password:e.target.pw.value});
-  if(error) return renderLogin('Utilizador ou palavra-passe errados.');
+  const {error}=await sb.auth.signInWithPassword({email:u,password:e.target.pw.value.trim()});
+  if(error){ const uu=e.target.email.value; renderLogin('Utilizador ou palavra-passe errados. Atenção às maiúsculas (ex.: a 1.ª letra é maiúscula).'); const f=document.querySelector('#login [name=email]'); if(f) f.value=uu; return; }
   await afterLogin();
 });
 async function afterLogin(){
