@@ -102,7 +102,7 @@ function setPeriod(p){
 setPeriod('semana');
 
 // ---------- dados ----------
-const TABLES = ['def_perfis','def_obras','def_equipamentos','def_requisicoes','def_contagens','def_guias','def_rececoes','def_pedidos_compra','def_fechos','def_visitas','def_utilizacao','def_ocorrencias','def_checklists','def_intervencoes','def_avarias','def_preventivas','def_pecas','def_config','def_compras','def_artigos','def_movimentos_stock','def_artigos_novos','def_atividades'];
+const TABLES = ['def_perfis','def_obras','def_equipamentos','def_requisicoes','def_contagens','def_guias','def_rececoes','def_pedidos_compra','def_fechos','def_visitas','def_utilizacao','def_ocorrencias','def_checklists','def_intervencoes','def_avarias','def_preventivas','def_pecas','def_config','def_compras','def_artigos','def_movimentos_stock','def_artigos_novos','def_atividades','def_pendentes','def_pendentes_linhas'];
 const DB = {
   async all(t){
     if(S.demo) return DEMO[t]||[];
@@ -249,8 +249,9 @@ function diaAssistente(){
   const porPagar=D('def_compras').filter(x=>!x.pago);
   const go=(v,l)=>`<button class="btn sm ghost" data-a="${act(()=>{S.view=v;})}">${l}</button>`;
   const contHoje=D('def_contagens').filter(c=>c.data===t);
-  return `${tiles([[atH.length,'Atividades pendentes','até hoje',atH.length?'bad':'ok'],[semRec.length,'Guias sem receção','cobrar às obras',semRec.length?'bad':'ok'],[cp.length,'Compras pendentes','',cp.length?'bad':'ok'],[porPagar.length,'Compras por pagar','linhas']])}
-  <div class="toolbar">${go('atividades','Abrir Plano de atividades')}${go('guias','Abrir Guias')}${go('compras','Abrir Compras')}${go('stock','Abrir Stock')}</div>
+  const pAb=D('def_pendentes').filter(p=>estadoPend(p)!=='Entregue');
+  return `${tiles([[atH.length,'Atividades pendentes','até hoje',atH.length?'bad':'ok'],[pAb.length,'Guias por fornecer','entregar às obras',pAb.length?'bad':'ok'],[semRec.length,'Guias sem receção','cobrar às obras',semRec.length?'bad':'ok'],[cp.length,'Compras pendentes','',cp.length?'bad':'ok'],[porPagar.length,'Compras por pagar','linhas']])}
+  <div class="toolbar">${go('atividades','Abrir Plano de atividades')}${go('pendentes','Abrir Por fornecer')}${go('guias','Abrir Guias')}${go('compras','Abrir Compras')}${go('stock','Abrir Stock')}</div>
   <div class="grid">
   ${card('Atividades de hoje','O que está planeado para hoje e ainda não foi feito.', list(atH.slice(0,12),[['Tipo',x=>TIPO_AT[x.tipo]],['Descrição',x=>esc(x.descricao)],['',x=>A('Concluído',()=>DB.update('def_atividades',x.id,{estado:'concluido',concluido_em:t}))]]))}
   ${card('Contagem diária','Conte 10 artigos do armazém por dia. O stock da página aparece sozinho.', form('cont',[{name:'artigo',label:'Artigo (escolher da lista)',type:'list',options:D('def_artigos').map(artLabel),required:true},{name:'qtd_contada',label:'Quantidade contada',type:'number',required:true}],'Registar contagem',v=>{ const a=findArt(v.artigo); if(!a) throw new Error('Artigo não encontrado na lista.'); const st=calc(a).st; return DB.insert('def_contagens',{artigo:artLabel(a),qtd_sistema:st??0,qtd_contada:v.qtd_contada,data:t}); }) + `<div class="sub" style="margin-top:10px">Hoje: ${contHoje.length} de 10</div>` + list(contHoje,[['Artigo',c=>esc(c.artigo)],['Página',c=>nf(c.qtd_sistema)],['Contado',c=>nf(c.qtd_contada)],['',c=>Number(c.qtd_sistema)===Number(c.qtd_contada)?'<span class="pill g">certo</span>':'<span class="pill r">divergência</span>']]))}
@@ -346,6 +347,7 @@ const AJUDA = {
     H('Carlos · Começar o dia', [`Entre na página e abra ${B('O meu dia')}.`, `Veja os quadrados de cima: atividades pendentes, guias sem receção, compras pendentes e compras por pagar. Os números a vermelho são o que tem de resolver.`, `No cartão <b>Atividades de hoje</b> está o que ficou para fazer. Quando acabar uma, carregue em ${B('Concluído')}.`]),
     H('Carlos · Plano de atividades (substitui o Excel "Plano de Actividades")', [`Abra o separador ${B('Atividades')}.`, `Para planear o dia, no cartão <b>Nova atividade</b>: escolha o dia e o tipo (Despacho, Mecânica, Compra, Inventário, Outro).`, `Em <b>Descrição</b> escreva o que vai fazer. Ex.: "Despacho da guia 24JUL/INT/00821".`, `Em <b>Destino</b> escolha a obra; em <b>Responsável</b> escolha quem faz. Reparações: escolha o tipo Mecânica e o responsável Nuro — aparece no ecrã dele.`, `Carregue em ${B('Adicionar ao plano')}.`, `Quando a atividade estiver feita, carregue em ${B('Concluído')} na tabela <b>Atividades de…</b>.`, `O que ficou de dias anteriores aparece em <b>Pendentes de dias anteriores</b>. Carregue em ${B('Concluído')} ou em ${B('Passar para hoje')}.`, `Para o relatório: escolha o mês e carregue em ${B('Exportar Excel')}.`]),
     H('Carlos · Compras pendentes', [`No separador ${B('Atividades')}, cartão <b>Compras pendentes</b>.`, `Preencha Cód./guia, destino, item, quantidade e unidade. Carregue em ${B('Adicionar')}.`, `Quando enviar o pedido ao sector de Compras, carregue em ${B('Enviado a Compras')} (tem 24 h depois da aprovação).`, `Quando o material chegar e for entregue, carregue em ${B('Concluído')}.`]),
+    H('Carlos · Guias por fornecer (entregas pendentes às obras)', [`Abra o separador ${B('Por fornecer')}. Aparecem as guias do Odoo ainda não entregues, da mais antiga para a mais nova, com os dias em espera.`, `Guia nova: no cartão <b>Nova guia por fornecer</b> escreva o número da guia, a data agendada e o destino. Carregue em ${B('Criar guia')}.`, `Depois, no cartão <b>Acrescentar artigo a uma guia</b>, escolha a guia, o artigo (escreva parte do nome) e a quantidade pedida. Repita para cada artigo.`, `Quando entregar: na guia, carregue em ${B('Entregar tudo')} no artigo, ou em ${B('Parcial…')} se só entregou uma parte. Para a guia toda de uma vez: ${B('Entregar a guia toda')}.`, `A saída fica registada sozinha no ${B('Stock')} (artigos da lista do armazém). Não registe a mesma saída outra vez no Stock.`, `O cartão <b>O que falta entregar, por artigo</b> mostra o total a separar ou a comprar.`], 'Guias com 7 dias ou mais de espera ficam a vermelho: dar prioridade.'),
     H('Carlos · Guias (substitui o Excel "Relatório Diário de Guias")', [`Abra o separador ${B('Guias')}.`, `No cartão <b>Registar guia</b>, em <b>Tipo de guia</b> escolha <b>Saída</b> (material vai para a obra) ou <b>Devolução</b> (material volta ao armazém).`, `Confirme a <b>Data da guia</b>.`, `Escreva o <b>Número da guia</b> igual ao do Odoo.`, `Em <b>Cliente / Obra</b> comece a escrever o código (ex.: PC4/INT) e escolha da lista.`, `Em <b>Entregue</b> escolha OK se já foi entregue, ou PENDENTE se ainda não.`, `Em <b>Guia assinada recebida</b> escreva o nome de quem assinou. Se ainda não tem a guia assinada, deixe vazio.`, `Carregue em ${B('Registar guia')}.`, `Quando a guia assinada chegar: no cartão <b>Saídas sem receção registada</b> carregue em ${B('Registar receção')} e escreva o nome de quem assinou.`, `Os quadrados de cima mostram o resumo do mês (escolha o mês em <b>Mês</b>). Para o relatório, carregue em ${B('Exportar Excel')}: sai com as folhas Registo Diário e Devoluções, como antes.`], 'KPI: cada guia de saída deve ter o nome de quem recebeu em 48 h.'),
     H('Carlos · Compras e despesas (substitui o Excel "Relatório de Compras")', [`Abra o separador ${B('Compras')}.`, `No cartão <b>Registar compra ou despesa</b>: data, referência / nº talão (se houver), fornecedor e obra.`, `Em <b>Tipo</b> escolha <b>Compra</b> (a um fornecedor) ou <b>Despesa</b> (vale de caixa, mão de obra).`, `Em <b>Artigo</b> escreva o que comprou com a unidade. Ex.: "GASOLINA (LITROS)".`, `Em <b>Quantidade</b> e <b>Preço unitário</b> escreva só números (sem "L", sem "MT"). O total calcula-se sozinho (só o Gerente vê os totais).`, `Se já está pago, marque <b>Já está pago</b>. Carregue em ${B('Registar')}.`, `Uma linha por artigo: uma factura com 3 artigos são 3 registos.`, `Quando pagar uma compra que estava por pagar, carregue em ${B('Marcar pago')} na tabela.`, `Quando o material chegar do fornecedor, registe-o no cartão <b>Receção de compras</b>: marque se veio com divergência.`, `Para o relatório: escolha o mês e carregue em ${B('Exportar Excel')}.`]),
     H('Carlos · Stock do armazém (substitui o Excel "Controlo de Stock")', [`Abra o separador ${B('Stock')}.`, `<b>Inventário:</b> em <b>Artigos</b>, procure o artigo (escreva parte do nome e carregue em Enter) ou escolha "Só por contar". Carregue em ${B('Contar')} e escreva a quantidade que contou.`, `<b>Saída de material:</b> no cartão <b>Registar entrada ou saída</b>, escolha Saída, a data, o artigo da lista, a quantidade, o nº da guia e a obra. Carregue em ${B('Registar movimento')}.`, `<b>Entrada de material:</b> igual, mas escolha Entrada e, em vez da obra, o fornecedor.`, `Registe os movimentos no próprio dia, pela ordem das guias.`, `O <b>Stock</b> de cada artigo calcula-se sozinho: contagem + entradas − saídas. Se aparecer <b>Negativo</b>, há um erro de registo ou falta material: confirme e avise o Gerente.`, `Artigo que não está na lista: registe-o no cartão <b>Artigos novos</b> com a descrição completa. O Gerente passa-o para a lista.`, `Para o relatório: ${B('Exportar Excel')} (Painel de Stock, Movimentos e Artigos Novos).`]),
@@ -531,6 +533,76 @@ function stock(){
 }
 document.addEventListener('change', e=>{ if(e.target.id==='stq'){ S.stq=e.target.value; render(); } if(e.target.id==='stf'){ S.stf=e.target.value; render(); } });
 
+// ---------- Guias por fornecer ----------
+const PL = id => D('def_pendentes_linhas').filter(l=>l.pendente_id===id);
+const falta = l => Math.max(0, Number(l.qtd_pedida||0) - Number(l.qtd_entregue||0));
+const diasEspera = iso => iso ? Math.max(0, Math.floor((Date.now()-new Date(iso).getTime())/864e5)) : '';
+function estadoPend(p){ const ls=PL(p.id); const ped=ls.reduce((s,l)=>s+Number(l.qtd_pedida||0),0), ent=ls.reduce((s,l)=>s+Math.min(Number(l.qtd_entregue||0),Number(l.qtd_pedida||0)),0); return !ls.length?'Sem artigos':ent<=0?'Por entregar':ent>=ped?'Entregue':'Parcial'; }
+async function entregarLinha(l, qtd){
+  const p=D('def_pendentes').find(x=>x.id===l.pendente_id)||{}; const t=today();
+  const novo=Math.min(Number(l.qtd_pedida), Number(l.qtd_entregue||0)+qtd);
+  await DB.update('def_pendentes_linhas', l.id, {qtd_entregue:novo, entregue_em:t});
+  const a=l.codigo && D('def_artigos').find(x=>x.codigo===l.codigo);
+  if(a) await DB.insert('def_movimentos_stock',{data:t,tipo:'saida',artigo_id:a.id,quantidade:qtd,obra_fornecedor:p.destino||p.obra||'',documento:p.guia,responsavel:S.perfil.nome,obs:'Entrega de guia por fornecer'});
+}
+function pendentes(){
+  const t=today(); const ver=S.pver||'abertas';
+  const all=[...D('def_pendentes')].sort((a,b)=>(a.data_agendada||'').localeCompare(b.data_agendada||''));
+  const comE=all.map(p=>({p,e:estadoPend(p),ls:PL(p.id)}));
+  const abertas=comE.filter(x=>x.e!=='Entregue');
+  const shown=ver==='abertas'?abertas:ver==='entregues'?comE.filter(x=>x.e==='Entregue'):comE;
+  const linhasAb=abertas.flatMap(x=>x.ls).filter(l=>falta(l)>0);
+  const maisAntiga=abertas[0];
+  const atras7=abertas.filter(x=>diasEspera(x.p.data_agendada)>=7).length;
+  // por artigo (o que falta entregar)
+  const porArt={}; linhasAb.forEach(l=>{ const k=l.codigo||l.artigo; porArt[k]=porArt[k]||{codigo:l.codigo,artigo:l.artigo,un:l.unidade,f:0,g:[]}; porArt[k].f+=falta(l); porArt[k].g.push(D('def_pendentes').find(p=>p.id===l.pendente_id)?.guia); });
+  const artList=Object.values(porArt).sort((a,b)=>b.f-a.f);
+  const sw=(k,l)=>`<button class="btn sm ${ver===k?'':'ghost'}" data-a="${act(()=>{S.pver=k;})}">${l}</button>`;
+  const estPill=e=>`<span class="pill ${e==='Entregue'?'g':e==='Por entregar'?'r':''}">${e}</span>`;
+  const exportar=()=>{ xlsx(`Guias_por_fornecer_${t}.xlsx`,[
+    ['Guias',comE.map(x=>({'Guia':x.p.guia,'Data agendada':x.p.data_agendada?dMz(x.p.data_agendada):'','Dias em espera':x.e==='Entregue'?'':diasEspera(x.p.data_agendada),'Obra / Projecto':x.p.obra||'','Destino':x.p.destino||'','Task / Job Order':x.p.task||'','Eng. responsável':x.p.eng_responsavel||'','Técnico residente':x.p.tecnico||'','Artigos':x.ls.length,'Estado':x.e,'Obs.':x.p.obs||''}))],
+    ['Artigos por guia',comE.flatMap(x=>x.ls.map(l=>({'Guia':x.p.guia,'Destino':x.p.destino||'','Código':l.codigo||'','Artigo':l.artigo,'Unid.':l.unidade||'','Qtd pedida':Number(l.qtd_pedida),'Qtd entregue':Number(l.qtd_entregue||0),'Falta entregar':falta(l),'Entregue em':l.entregue_em||'','Obs.':l.obs||''})))],
+    ['Por artigo (falta)',artList.map(a=>({'Código':a.codigo||'','Artigo':a.artigo,'Unid.':a.un||'','Falta entregar':a.f,'Guias':uniq(a.g).join(', ')}))]]); return false; };
+  const importar=()=>{ const inp=document.createElement('input'); inp.type='file'; inp.accept='.xlsx,.xls,.csv';
+    inp.onchange=async()=>{ try{ const n=await importarPendentes(inp.files[0]); toast(n); if(!S.demo) await load(); render(); }catch(err){ toast('Erro: '+(err.message||err)); } }; inp.click(); return false; };
+  const guiaOpts=abertas.map(x=>[x.p.id,x.p.guia+' · '+(x.p.destino||'')]);
+  const linhaCols=p=>[['Código',l=>esc(l.codigo)],['Artigo',l=>esc(l.artigo)],['Pedido',l=>nf(l.qtd_pedida)+' '+esc(l.unidade||'')],['Entregue',l=>nf(l.qtd_entregue)],['Falta',l=>falta(l)?`<b>${nf(falta(l))}</b>`:'<span class="pill g">OK</span>'],
+    ['',l=>falta(l)?A('Entregar tudo',()=>entregarLinha(l,falta(l)))+' '+A('Parcial…',()=>{ const q=prompt(`Quantidade entregue agora de "${l.artigo}" (falta ${falta(l)}):`); if(!q) return false; const n=Number(String(q).replace(',','.')); if(!(n>0)) return false; return entregarLinha(l,Math.min(n,falta(l))); }):(l.entregue_em?showD(l.entregue_em):'')],
+    ...(isG()?[['',l=>A('Apagar',()=>{ if(!confirm('Apagar esta linha?')) return false; return DB.del('def_pendentes_linhas',l.id); })]]:[])];
+  return `<h2>Guias por fornecer</h2><p class="lead">Transferências internas do Odoo ainda não entregues às obras. Ao carregar em "Entregar", a saída fica registada no Stock sozinha (artigos da lista do armazém).</p>
+  <div class="toolbar"><div>${sw('abertas','Por fornecer')}${sw('entregues','Entregues')}${sw('todas','Todas')}</div><div>${A('Importar Excel',importar)} ${A('Exportar Excel',exportar)}</div></div>
+  ${tiles([[abertas.length,'Guias por fornecer','',abertas.length?'bad':'ok'],[linhasAb.length,'Artigos por entregar','linhas com falta'],[maisAntiga?diasEspera(maisAntiga.p.data_agendada)+' dias':'—','Guia mais antiga',maisAntiga?esc(maisAntiga.p.guia):'',maisAntiga&&diasEspera(maisAntiga.p.data_agendada)>=7?'bad':''],[atras7,'Há 7 dias ou mais','à espera',atras7?'bad':'ok']])}
+  <div class="grid">
+  ${card('Nova guia por fornecer','Copie os dados da transferência do Odoo. Depois acrescente os artigos ao lado.', form('npend',[[{name:'guia',label:'Guia (ex.: NOVAG/INT/01656)',required:true},{name:'data_agendada',label:'Data agendada',type:'date',value:t,required:true}],[{name:'destino',label:'Destino (localização)',required:true},{name:'obra',label:'Obra / projecto',type:'list',options:obrasLista()}],[{name:'task',label:'Task / Job Order'},{name:'eng_responsavel',label:'Eng. responsável'}]],'Criar guia',v=>DB.insert('def_pendentes',{...v,guia:v.guia.trim().toUpperCase(),data_agendada:v.data_agendada+'T08:00:00+02:00',origem:'GESJ/Stock'})))}
+  ${card('Acrescentar artigo a uma guia','Escolha o artigo da lista do armazém ou escreva-o (andaime, cofragem, etc.).', guiaOpts.length?form('npl',[{name:'pendente_id',label:'Guia',type:'select',options:guiaOpts,required:true},{name:'artigo',label:'Artigo',type:'list',options:D('def_artigos').map(artLabel),required:true},[{name:'qtd_pedida',label:'Quantidade pedida',type:'number',required:true},{name:'unidade',label:'Unid.',value:'un'}]],'Acrescentar',v=>{ const a=findArt(v.artigo); return DB.insert('def_pendentes_linhas',{pendente_id:v.pendente_id,codigo:a?a.codigo:(v.artigo.match(/^\[([^\]]+)\]/)||[])[1]||null,artigo:a?a.nome:v.artigo.replace(/^\[[^\]]+\]\s*/,'').toUpperCase(),unidade:v.unidade||'un',qtd_pedida:v.qtd_pedida}); }):'<div class="empty">Crie primeiro a guia.</div>')}
+  ${card('O que falta entregar, por artigo','Total de todas as guias abertas: o que é preciso separar ou comprar.', list(artList.slice(0,15),[['Código',a=>esc(a.codigo)],['Artigo',a=>esc(a.artigo)],['Falta',a=>'<b>'+nf(a.f)+'</b> '+esc(a.un||'')],['Guias',a=>uniq(a.g).length]]))}
+  </div><div style="height:16px"></div>
+  ${shown.length?shown.map(x=>{ const d=diasEspera(x.p.data_agendada); return card(`${esc(x.p.guia)} ${estPill(x.e)}`,
+    `${esc(x.p.destino||'')} · ${esc(x.p.obra||'')}${x.p.task?' · '+esc(x.p.task):''} · agendada ${x.p.data_agendada?showD(dMz(x.p.data_agendada)):''}${x.e!=='Entregue'?` · <b style="color:${d>=7?'var(--bad)':'inherit'}">${d} dias em espera</b>`:''}${x.p.eng_responsavel?' · Eng. '+esc(x.p.eng_responsavel):''}${x.p.obs?' · '+esc(x.p.obs):''}`,
+    list(x.ls,linhaCols(x.p)) + `<div class="toolbar" style="margin:10px 0 0">${x.e!=='Entregue'&&x.ls.some(l=>falta(l)>0)?A('Entregar a guia toda',async()=>{ if(!confirm(`Marcar todos os artigos da ${x.p.guia} como entregues?`)) return false; for(const l of x.ls) if(falta(l)>0) await entregarLinha(l,falta(l)); }):''}${isG()?' '+A('Apagar guia',()=>{ if(!confirm(`Apagar a guia ${x.p.guia} e os seus artigos?`)) return false; return DB.del('def_pendentes',x.p.id); }):''}</div>`); }).join('<div style="height:12px"></div>'):'<div class="card"><div class="empty">Nenhuma guia nesta lista.</div></div>'}`;
+}
+// Importa Excel: uma linha por artigo, colunas Guia, Data agendada, Obra, Destino, Código, Artigo, Unid., Qtd pedida
+async function importarPendentes(file){
+  const wb=XLSX.read(await file.arrayBuffer(),{cellDates:true});
+  const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+  let rows=[];
+  for(const n of wb.SheetNames){ const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:''}); const k=r.length?Object.keys(r[0]).map(norm):[]; if(k.includes('guia')&&(k.includes('artigo')||k.includes('produto'))){ rows=r; break; } }
+  if(!rows.length){ for(const n of wb.SheetNames){ const r=XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:'',range:5}); const k=r.length?Object.keys(r[0]).map(norm):[]; if(k.includes('guia')&&k.includes('artigo')){ rows=r; break; } } }
+  if(!rows.length) throw new Error('Não encontrei as colunas "Guia" e "Artigo" no ficheiro.');
+  const get=(r,...names)=>{ for(const k of Object.keys(r)) if(names.includes(norm(k))) return r[k]; return ''; };
+  const existentes=new Set(D('def_pendentes').map(p=>p.guia)); let ng=0, nl=0; const criadas={};
+  for(const r of rows){
+    const guia=String(get(r,'guia','referencia')).trim().toUpperCase(); const artTxt=String(get(r,'artigo','produto')).trim(); if(!guia||!artTxt) continue;
+    if(existentes.has(guia)&&!criadas[guia]) continue;
+    if(!criadas[guia]){ let dt=get(r,'dataagendada','data'); dt=dt instanceof Date?dt.toISOString():(dt?String(dt):null);
+      const p=await DB.insert('def_pendentes',{guia,data_agendada:dt,obra:String(get(r,'obra','obraprojecto','constructionproject')||''),destino:String(get(r,'destino','localizacaodedestino')||guia.split('/')[0]),task:String(get(r,'taskjoborder','task')||''),origem:'GESJ/Stock'}); criadas[guia]=p.id; ng++; }
+    let cod=String(get(r,'codigo')||'').trim(); let nome=artTxt; const m=artTxt.match(/^\[([^\]]+)\]\s*(.*)$/); if(m){ cod=cod||m[1]; nome=m[2]; }
+    const q=Number(String(get(r,'qtdpedida','demanda','quantidade')).replace(',','.'))||0; if(!q) continue;
+    await DB.insert('def_pendentes_linhas',{pendente_id:criadas[guia],codigo:cod||null,artigo:nome.toUpperCase(),unidade:String(get(r,'unid','unidade')||'un'),qtd_pedida:q}); nl++;
+  }
+  return `Importadas ${ng} guias novas e ${nl} artigos. Guias que já existiam foram ignoradas.`;
+}
+
 // ---------- Plano de atividades ----------
 const TIPO_AT={despacho:'Despacho',mecanica:'Mecânica',compra:'Compra',inventario:'Inventário',outro:'Outro'};
 function atividades(){
@@ -556,8 +628,8 @@ document.addEventListener('change', e=>{ if(e.target.id==='atd'){ S.atd=e.target
 // ---------- navegação ----------
 function tabs(){
   const f=S.perfil.funcao;
-  if(f==='gerente') return [['painel','Painel KPI'],['assistente','Carlos'],['supervisor','Celso'],['mecanico','Nuro'],['atividades','Atividades'],['guias','Guias'],['compras','Compras'],['stock','Stock'],['maquinas','Máquinas'],['visitas','Visitas'],['importar','Odoo'],['config','Config.'],['ajuda','Ajuda']];
-  if(f==='assistente') return [['dia','O meu dia'],['atividades','Atividades'],['guias','Guias'],['compras','Compras'],['stock','Stock'],['maquinas','Máquinas'],['painel','Os meus KPIs'],['ajuda','Ajuda']];
+  if(f==='gerente') return [['painel','Painel KPI'],['assistente','Carlos'],['supervisor','Celso'],['mecanico','Nuro'],['atividades','Atividades'],['pendentes','Por fornecer'],['guias','Guias'],['compras','Compras'],['stock','Stock'],['maquinas','Máquinas'],['visitas','Visitas'],['importar','Odoo'],['config','Config.'],['ajuda','Ajuda']];
+  if(f==='assistente') return [['dia','O meu dia'],['atividades','Atividades'],['pendentes','Por fornecer'],['guias','Guias'],['compras','Compras'],['stock','Stock'],['maquinas','Máquinas'],['painel','Os meus KPIs'],['ajuda','Ajuda']];
   if(f==='supervisor') return [['dia','O meu dia'],['visitas','Visitas'],['guias','Guias'],['painel','Os meus KPIs'],['ajuda','Ajuda']];
   return [['dia','O meu dia'],['maquinas','Máquinas'],['stock','Stock'],['painel','Os meus KPIs'],['ajuda','Ajuda']];
 }
@@ -576,6 +648,7 @@ async function render(){
   else if(v==='visitas') html=visitas();
   else if(v==='ajuda') html=ajuda();
   else if(v==='guias') html=guias();
+  else if(v==='pendentes') html=pendentes();
   else if(v==='compras') html=compras();
   else if(v==='stock') html=stock();
   else if(v==='atividades') html=atividades();
