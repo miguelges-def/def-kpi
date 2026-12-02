@@ -817,7 +817,7 @@ async function render(){
   else if(v==='compras') html=compras();
   else if(v==='stock') html=stock();
   else if(v==='atividades') html=atividades();
-  $('#app').innerHTML = `<header><h1><img src="${LOGO}" alt="GES"><span>DEF</span></h1><nav>${tabs().map(([k,l])=>`<button class="${S.view===k?'on':''}" data-a="${act(()=>{S.view=k;})}">${l}</button>`).join('')}</nav><div class="who">${S.demo?demoSwitch():''}<span>${esc(S.perfil.nome)}</span>${A('Sair',()=>{ if(!S.demo&&sb) sb.auth.signOut(); S.perfil=null; S.demo=false; })}</div></header><main>${S.demo?'<div class="banner">Modo demonstração: dados de exemplo, nada é guardado no Supabase.</div>':''}${html}</main>`;
+  $('#app').innerHTML = `<header><h1><img src="${LOGO}" alt="GES"><span>DEF</span></h1><nav>${tabs().map(([k,l])=>`<button class="${S.view===k?'on':''}" data-a="${act(()=>{S.view=k;})}">${l}</button>`).join('')}</nav><div class="who">${S.demo?demoSwitch():''}<span>${esc(S.perfil.nome)}</span>${A('Sair',()=>{ if(!S.demo&&sb) sb.auth.signOut({scope:'local'}); S.perfil=null; S.demo=false; })}</div></header><main>${S.demo?'<div class="banner">Modo demonstração: dados de exemplo, nada é guardado no Supabase.</div>':''}${html}</main>`;
 }
 function demoSwitch(){ const o=[['gerente','Ver como Andrés (Gerente)'],['assistente','Ver como Carlos'],['supervisor','Ver como Celso'],['mecanico','Ver como Nuro']]; return `<select id="demorole" style="width:auto">${o.map(([k,l])=>`<option value="${k}" ${S.perfil.funcao===k?'selected':''}>${l}</option>`).join('')}</select>`; }
 document.addEventListener('change', e=>{ if(e.target.id==='demorole'){ S.perfil=DEMO.def_perfis.find(p=>p.funcao===e.target.value); S.view=S.perfil.funcao==='gerente'?'painel':'dia'; render(); } });
@@ -837,7 +837,7 @@ document.addEventListener('submit', async e=>{
 async function afterLogin(){
   const {data:{user}}=await sb.auth.getUser(); if(!user) return renderLogin();
   const {data:fn}=await sb.rpc('def_funcao');
-  if(!fn){ await sb.auth.signOut(); return renderLogin('Este utilizador não tem acesso. Peça ao Gerente.'); }
+  if(!fn){ await sb.auth.signOut({scope:'local'}); return renderLogin('Este utilizador não tem acesso. Peça ao Gerente.'); }
   await load();
   S.perfil = D('def_perfis').find(p=>(p.email||'').toLowerCase()===user.email.toLowerCase()) || {nome:user.email,funcao:fn};
   S.view = fn==='gerente'?'painel':'dia'; render();
