@@ -112,7 +112,7 @@ function setPeriod(p){
 setPeriod('semana');
 
 // ---------- dados ----------
-const TABLES = ['def_perfis','def_obras','def_equipamentos','def_requisicoes','def_contagens','def_guias','def_rececoes','def_pedidos_compra','def_fechos','def_visitas','def_utilizacao','def_ocorrencias','def_checklists','def_intervencoes','def_avarias','def_preventivas','def_pecas','def_config','def_compras','def_artigos','def_movimentos_stock','def_artigos_novos','def_atividades','def_pendentes','def_pendentes_linhas'];
+const TABLES = ['def_perfis','def_obras','def_equipamentos','def_requisicoes','def_contagens','def_guias','def_rececoes','def_pedidos_compra','def_fechos','def_visitas','def_utilizacao','def_ocorrencias','def_checklists','def_intervencoes','def_avarias','def_preventivas','def_pecas','def_config','def_compras','def_artigos','def_movimentos_stock','def_artigos_novos','def_atividades','def_pendentes','def_pendentes_linhas','def_guias_apagadas'];
 const DB = {
   async all(t){
     if(S.demo) return DEMO[t]||[];
@@ -518,7 +518,28 @@ function guias(){
   ${card('Top 10 obras',mesLabel(S.mes), list(top,[['Cliente / Obra',([k])=>esc(k)],['Saídas',([,v])=>v.s],['Devol.',([,v])=>v.d]]))}
   ${card('Saídas sem receção registada','Cobrar a guia assinada à obra.', list(semRec.slice(0,15),[['Data',x=>showD(x.emitida_em)],['Nº',x=>esc(x.numero)],['Obra',x=>esc(gObra(x))],['',x=>A('Registar receção',()=>{ const n=prompt('Nome de quem recebeu e assinou a guia:'); if(!n) return false; return DB.update('def_guias',x.id,{recebida_por:n.toUpperCase(),assinada_em:t,entregue:true,entregue_em:x.entregue_em||t}); })]]))}
   </div><div style="height:16px"></div>
-  <div class="card"><div class="toolbar" style="margin:0;align-items:flex-end">${qbox('gq','nº da guia ou obra (ex.: 1394 ou PC4)')}<div>${sw('saida','Saídas')}${sw('devolucao','Devoluções')}${sw('todas','Todas')}</div></div>${gq?`<div class="sub">${shown.length} resultado(s) para "${esc(gq)}" em todos os meses.</div>`:''}${list(shown,[['Data',x=>showD(x.emitida_em)],['Nº Guia',x=>esc(x.numero)],['Tipo',x=>x.tipo==='saida'?'Saída':'Devolução'],['Cliente / Obra',x=>esc(gObra(x))],['Entregue',x=>x.entregue?'<span class="pill g">OK</span>':'<span class="pill r">PENDENTE</span> '+A('Entregue',()=>DB.update('def_guias',x.id,{entregue:true,entregue_em:t}))],['Recebida por',x=>x.recebida_por?esc(x.recebida_por):'<span class="pill r">falta</span>'],['Guia assinada',x=>x.tipo!=='saida'?'':x.arquivada_em?`<span class="pill g">comigo ${showD(x.arquivada_em)}</span>`:A('Tenho a guia',()=>DB.update('def_guias',x.id,{arquivada_em:today(),assinada_em:x.assinada_em||today()}),'sm gold')],['Comentário',x=>esc(x.comentario)]])}</div>`;
+  <div class="card"><div class="toolbar" style="margin:0;align-items:flex-end">${qbox('gq','nº da guia ou obra (ex.: 1394 ou PC4)')}<div>${sw('saida','Saídas')}${sw('devolucao','Devoluções')}${sw('todas','Todas')}</div></div>${gq?`<div class="sub">${shown.length} resultado(s) para "${esc(gq)}" em todos os meses.</div>`:''}${list(shown,[['Data',x=>showD(x.emitida_em)],['Nº Guia',x=>esc(x.numero)],['Tipo',x=>x.tipo==='saida'?'Saída':'Devolução'],['Cliente / Obra',x=>esc(gObra(x))],['Entregue',x=>x.entregue?'<span class="pill g">OK</span>':'<span class="pill r">PENDENTE</span> '+A('Entregue',()=>DB.update('def_guias',x.id,{entregue:true,entregue_em:t}))],['Recebida por',x=>x.recebida_por?esc(x.recebida_por):'<span class="pill r">falta</span>'],['Guia assinada',x=>x.tipo!=='saida'?'':x.arquivada_em?`<span class="pill g">comigo ${showD(x.arquivada_em)}</span>`:A('Tenho a guia',()=>DB.update('def_guias',x.id,{arquivada_em:today(),assinada_em:x.assinada_em||today()}),'sm gold')],['Comentário',x=>esc(x.comentario)],...(podeApagarGuia()?[['',x=>A('Apagar',()=>apagarGuia(x),'sm ghost')]]:[])])}</div>${guiasApagadasCard()}`;
+}
+const podeApagarGuia=()=>isG()||(S.perfil&&S.perfil.funcao==='assistente');
+async function apagarGuia(g){
+  const motivo=prompt(`Apagar a guia ${g.numero} (${gObra(g)}).\n\nPorque está a ser apagada? (obrigatório)\nEx.: guia registada em duplicado · número errado · guia anulada no Odoo`);
+  if(motivo===null) return false;
+  if(motivo.trim().length<5){ toast('Escreva a justificação (mínimo 5 letras).'); return false; }
+  const movs=D('def_movimentos_stock').filter(m=>m.documento===g.numero);
+  let apagarMov=false;
+  if(movs.length) apagarMov=confirm(`Esta guia tem ${movs.length} movimento(s) de stock com o mesmo número:\n${movs.map(m=>'• '+(m.tipo==='saida'?'Saída ':'Entrada ')+nf(m.quantidade)+' '+artLabel(D('def_artigos').find(a=>a.id===m.artigo_id)||{nome:'?'})).join('\n')}\n\nOK = apagar também estes movimentos (o stock volta atrás)\nCancelar = apagar só a guia e manter o stock`);
+  if(!confirm(`Confirma apagar a guia ${g.numero}?${apagarMov?' E os '+movs.length+' movimentos de stock.':''}`)) return false;
+  if(S.demo){ DEMO.def_guias_apagadas=DEMO.def_guias_apagadas||[]; DEMO.def_guias_apagadas.push({id:Math.random().toString(36),numero:g.numero,tipo:g.tipo,emitida_em:g.emitida_em,obra:g.obra_texto,motivo:motivo.trim(),mov_apagados:apagarMov?movs.length:0,apagado_por_nome:S.perfil.nome,apagado_em:new Date().toISOString()});
+    DEMO.def_guias=DEMO.def_guias.filter(x=>x.id!==g.id); if(apagarMov) DEMO.def_movimentos_stock=DEMO.def_movimentos_stock.filter(m=>m.documento!==g.numero); }
+  else { const {error}=await sb.rpc('def_apagar_guia',{p_guia:g.id,p_motivo:motivo.trim(),p_apagar_mov:apagarMov}); if(error) throw error; }
+  toast('Guia apagada');
+}
+function guiasApagadasCard(){
+  const ap=D('def_guias_apagadas').slice().sort((a,b)=>(b.apagado_em||'').localeCompare(a.apagado_em||'')); if(!ap.length) return '';
+  const mes=ap.filter(x=>inMes((x.apagado_em||'').slice(0,10)));
+  const porMotivo={}; mes.forEach(x=>{ const k=x.motivo.trim().toLowerCase(); porMotivo[k]=(porMotivo[k]||0)+1; });
+  const top=Object.entries(porMotivo).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,n])=>`${esc(k)} <b>(${n})</b>`).join(' · ');
+  return `<details class="card" style="border-left:5px solid var(--bad)"><summary style="cursor:pointer"><b>Guias apagadas: ${mes.length} este mês</b> <span class="sub">(${ap.length} no total · carregar para ver)</span>${top?`<div class="sub">Motivos do mês: ${top}</div>`:''}</summary>${list(ap.slice(0,100),[['Apagada em',x=>showDT(x.apagado_em)],['Nº Guia',x=>esc(x.numero)],['Tipo',x=>x.tipo==='devolucao'?'Devolução':'Saída'],['Obra',x=>esc(x.obra)],['Motivo',x=>esc(x.motivo)],['Mov. stock apagados',x=>x.mov_apagados||0],['Por',x=>esc(x.apagado_por_nome)]])}</details>`;
 }
 
 // ---------- Compras ----------
