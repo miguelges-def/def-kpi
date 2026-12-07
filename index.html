@@ -112,7 +112,7 @@ function setPeriod(p){
 setPeriod('semana');
 
 // ---------- dados ----------
-const TABLES = ['def_perfis','def_obras','def_equipamentos','def_requisicoes','def_contagens','def_guias','def_rececoes','def_pedidos_compra','def_fechos','def_visitas','def_utilizacao','def_ocorrencias','def_checklists','def_intervencoes','def_avarias','def_preventivas','def_pecas','def_config','def_compras','def_artigos','def_movimentos_stock','def_artigos_novos','def_atividades','def_pendentes','def_pendentes_linhas','def_guias_apagadas'];
+const TABLES = ['def_perfis','def_obras','def_equipamentos','def_requisicoes','def_contagens','def_guias','def_rececoes','def_pedidos_compra','def_fechos','def_visitas','def_utilizacao','def_ocorrencias','def_checklists','def_intervencoes','def_avarias','def_preventivas','def_pecas','def_config','def_compras','def_artigos','def_movimentos_stock','def_artigos_novos','def_atividades','def_pendentes','def_pendentes_linhas','def_guias_apagadas','def_tarefas_gerente'];
 const DB = {
   async all(t){
     if(S.demo) return DEMO[t]||[];
@@ -550,6 +550,44 @@ function guiasApagadasCard(){
 
 // ---------- Compras ----------
 function pedidosCard(){ const t=today(); const cp=D('def_pedidos_compra').filter(x=>x.estado==='pendente').sort((a,b)=>(a.aprovado_em||'').localeCompare(b.aprovado_em||'')); return card('Pedidos de compra (por comprar)','Pedidos feitos no Odoo ou ao fornecedor que ainda não foram comprados. Quando comprar, registe a compra ao lado e marque Concluído. Os pedidos feitos em "Por fornecer" aparecem aqui e fecham sozinhos em "Compra chegou".', form('cpn',[[{name:'referencia',label:'Nº do pedido no Odoo (ou guia)'},{name:'destino',label:'Destino / obra',type:'list',options:obrasLista()}],{name:'item',label:'Item / material',required:true},[{name:'quantidade',label:'Quantidade',type:'number',required:true},{name:'unidade',label:'Unidade',value:'un'}]],'Adicionar',v=>DB.insert('def_pedidos_compra',{...v,descricao:v.item,aprovado_em:t,estado:'pendente'})) + list(cp,[['Item',x=>esc(x.item||x.descricao)+' ×'+nf(x.quantidade)+' '+esc(x.unidade||'')+(x.obs?'<div class="sub" style="margin:0">'+esc(x.obs)+'</div>':'')],['Destino',x=>esc(x.destino)],['Desde',x=>showD(x.aprovado_em)],['',x=>`<div style="display:flex;flex-direction:column;gap:4px">${x.enviado_em?'<span class="pill">enviado '+showD(x.enviado_em)+'</span>':A('Enviado a Compras',()=>DB.update('def_pedidos_compra',x.id,{enviado_em:t,aprovado_em:x.aprovado_em||t}))}${A('Concluído',()=>DB.update('def_pedidos_compra',x.id,{estado:'concluido'}))}</div>`]]),'wide'); }
+// ---------- As minhas tarefas (só gerente) ----------
+const T_CATS=['Carlos','Celso','Nuro','Compras','Odoo','Stock','Obras','Logística','Direção','App','Documentos / POPs','Pessoal'];
+const T_EST={por_fazer:['Por fazer','r'],em_curso:['Em curso','y'],a_espera:['À espera','b'],feito:['Feito','g']};
+function tarefas(){
+  const t=today(); const addD=(d,n)=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
+  const fimSem=addD(t,7); const cat=S.tcat||'';
+  const todas=D('def_tarefas_gerente'); const abertas=todas.filter(x=>x.estado!=='feito'&&(!cat||x.categoria===cat));
+  const pr={alta:0,normal:1,baixa:2}; const ord=(a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999')||(pr[a.prioridade]-pr[b.prioridade]);
+  const grupos=[
+    ['⏰ Atrasadas',abertas.filter(x=>x.prazo&&x.prazo<t&&x.estado!=='a_espera'),'var(--bad)'],
+    ['📌 Hoje',abertas.filter(x=>x.prazo===t&&x.estado!=='a_espera'),'#111'],
+    ['🗓 Próximos 7 dias',abertas.filter(x=>x.prazo>t&&x.prazo<=fimSem&&x.estado!=='a_espera'),'#111'],
+    ['⏳ À espera de alguém',abertas.filter(x=>x.estado==='a_espera'),'#2563eb'],
+    ['Mais tarde',abertas.filter(x=>x.prazo>fimSem&&x.estado!=='a_espera'),'var(--muted)'],
+    ['Sem prazo',abertas.filter(x=>!x.prazo&&x.estado!=='a_espera'),'var(--muted)']];
+  const feitas=todas.filter(x=>x.estado==='feito').sort((a,b)=>(b.feito_em||'').localeCompare(a.feito_em||''));
+  const feitasSem=feitas.filter(x=>x.feito_em>=addD(t,-7)).length;
+  const up=(x,o)=>DB.update('def_tarefas_gerente',x.id,o);
+  const cols=[
+    ['',x=>A('✔',()=>up(x,{estado:'feito',feito_em:t}),'sm gold')],
+    ['Tarefa',x=>`<b>${esc(x.titulo)}</b>${x.prioridade==='alta'?' <span class="pill r">alta</span>':x.prioridade==='baixa'?' <span class="pill">baixa</span>':''}${x.notas?`<div class="sub">${esc(x.notas)}</div>`:''}${x.estado==='a_espera'&&x.espera_de?`<div class="sub">À espera de: <b>${esc(x.espera_de)}</b></div>`:''}`],
+    ['Área',x=>esc(x.categoria||'')],
+    ['Prazo',x=>x.prazo?`<span style="color:${x.prazo<t?'var(--bad)':'inherit'}">${showD(x.prazo)}</span>`:'—'],
+    ['Estado',x=>`<span class="pill ${T_EST[x.estado][1]}">${T_EST[x.estado][0]}</span>`],
+    ['',x=>[x.estado!=='em_curso'?A('Em curso',()=>up(x,{estado:'em_curso',espera_de:null})):'',
+      x.estado!=='a_espera'?A('À espera',()=>{ const q=prompt('À espera de quem / de quê?',''); if(q===null) return false; return up(x,{estado:'a_espera',espera_de:q.trim()||null}); }):A('Retomar',()=>up(x,{estado:'por_fazer',espera_de:null})),
+      A('Prazo',()=>{ const d=prompt('Novo prazo (AAAA-MM-DD), vazio = sem prazo. Atalhos: +1 amanhã, +7 próxima semana',x.prazo||''); if(d===null) return false; let v=d.trim(); if(/^\+\d+$/.test(v)) v=addD(t,Number(v.slice(1))); if(v&&!/^\d{4}-\d{2}-\d{2}$/.test(v)){ toast('Data inválida'); return false; } return up(x,{prazo:v||null}); }),
+      A('Editar',()=>{ const n=prompt('Tarefa:',x.titulo); if(n===null||!n.trim()) return false; const no=prompt('Notas (opcional):',x.notas||''); return up(x,{titulo:n.trim(),notas:no===null?x.notas:(no.trim()||null)}); }),
+      A('🗑',()=>{ if(!confirm('Apagar esta tarefa?')) return false; return DB.del('def_tarefas_gerente',x.id); })].join(' ')]];
+  const exportar=()=>{ xlsx(`Minhas_tarefas_${t}.xlsx`,[['Tarefas',todas.map(x=>({'Tarefa':x.titulo,'Notas':x.notas||'','Área':x.categoria||'','Prioridade':x.prioridade,'Prazo':x.prazo||'','Estado':T_EST[x.estado][0],'À espera de':x.espera_de||'','Feito em':x.feito_em||'','Criada em':(x.criado_em||'').slice(0,10)}))]]); return false; };
+  const chip=(k,l)=>`<button class="btn sm ${cat===k?'gold':'ghost'}" data-a="${act(()=>{S.tcat=cat===k?'':k;})}">${l}</button>`;
+  return `<h2>As minhas tarefas</h2><p class="lead">Só tu vês esta janela. Tudo o que tens para fazer fora do que a equipa já regista na app.</p>
+  ${tiles([[grupos[0][1].length,'Atrasadas','',grupos[0][1].length?'bad':'ok'],[grupos[1][1].length,'Para hoje',''],[grupos[2][1].length,'Próximos 7 dias',''],[grupos[3][1].length,'À espera','de outras pessoas'],[feitasSem,'Feitas','últimos 7 dias','ok']])}
+  ${card('Nova tarefa','Escreva e carregue em Enter. Prazo e área são opcionais.', form('ntar',[[{name:'titulo',label:'O que tenho de fazer',required:true},{name:'prazo',label:'Prazo',type:'date'}],[{name:'categoria',label:'Área',type:'list',options:T_CATS},{name:'prioridade',label:'Prioridade',type:'select',options:[['normal','Normal'],['alta','Alta'],['baixa','Baixa']],value:'normal'}],{name:'notas',label:'Notas (opcional)'}],'Adicionar',v=>DB.insert('def_tarefas_gerente',{...v,prioridade:v.prioridade||'normal',estado:'por_fazer'})))}
+  <div class="toolbar"><div>${chip('','Todas')} ${uniq(todas.map(x=>x.categoria).filter(Boolean)).sort().map(c=>chip(c,esc(c))).join(' ')}</div><div>${A('Exportar Excel',exportar)}</div></div>
+  ${abertas.length?grupos.filter(g=>g[1].length).map(([tt,ls,cor])=>`<div class="card"><h3 style="margin:0 0 6px;color:${cor}">${tt} <span class="sub">(${ls.length})</span></h3>${list(ls.sort(ord),cols)}</div>`).join(''):'<div class="card"><div class="empty">Sem tarefas pendentes. 🎉</div></div>'}
+  ${feitas.length?`<details class="card"><summary style="cursor:pointer"><b>Feitas</b> <span class="sub">(${feitas.length} · carregar para ver)</span></summary>${list(feitas.slice(0,50),[['Feito em',x=>showD(x.feito_em)],['Tarefa',x=>esc(x.titulo)],['Área',x=>esc(x.categoria||'')],['',x=>A('Reabrir',()=>up(x,{estado:'por_fazer',feito_em:null}))]])}</details>`:''}`;
+}
 function relatorio(){
   const t=today(); const r=S.rel||'guias';
   const gm=D('def_guias').filter(x=>inMes(x.emitida_em));
@@ -833,7 +871,7 @@ document.addEventListener('change', e=>{ if(e.target.id==='atd'){ S.atd=e.target
 // ---------- navegação ----------
 function tabs(){
   const f=S.perfil.funcao;
-  if(f==='gerente') return [['painel','Painel KPI'],['assistente','Carlos'],['supervisor','Celso'],['mecanico','Nuro'],['atividades','Atividades'],['pendentes','Por fornecer'],['relatorio','Relatório'],['maquinas','Máquinas'],['visitas','Visitas'],['kpi','Guia KPIs'],['importar','Odoo'],['config','Config.'],['ajuda','Ajuda']];
+  if(f==='gerente'){ const nt=D('def_tarefas_gerente').filter(x=>x.estado!=='feito'&&x.prazo&&x.prazo<=today()).length; return [['painel','Painel KPI'],['tarefas','As minhas tarefas'+(nt?` <span class="pill r" style="margin-left:4px">${nt}</span>`:'')],['assistente','Carlos'],['supervisor','Celso'],['mecanico','Nuro'],['atividades','Atividades'],['pendentes','Por fornecer'],['relatorio','Relatório'],['maquinas','Máquinas'],['visitas','Visitas'],['kpi','Guia KPIs'],['importar','Odoo'],['config','Config.'],['ajuda','Ajuda']]; }
   if(f==='assistente') return [['dia','O meu dia'],['pendentes','Por fornecer'],['relatorio','Relatório'],['atividades','Plano da equipa'],['kpi','Como cumprir os KPIs'],['ajuda','Ajuda']];
   if(f==='supervisor') return [['dia','O meu dia'],['atividades','Plano da equipa'],['visitas','Visitas'],['kpi','Como cumprir os KPIs'],['ajuda','Ajuda']];
   return [['dia','O meu dia'],['atividades','O meu plano'],['maquinas','Máquinas'],['kpi','Como cumprir os KPIs'],['ajuda','Ajuda']];
@@ -855,6 +893,7 @@ async function render(){
   else if(v==='visitas') html=visitas();
   else if(v==='ajuda') html=ajuda();
   else if(v==='relatorio') html=relatorio();
+  else if(v==='tarefas') html=tarefas();
   else if(v==='guias') html=guias();
   else if(v==='pendentes') html=pendentes();
   else if(v==='kpi') html=comoCumprir();
