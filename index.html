@@ -234,7 +234,7 @@ function list(rows, cols){ if(!rows.length) return '<div class="empty">Nada regi
 document.addEventListener('submit', async e=>{
   const f=e.target.closest('form[data-f]'); if(!f) return; e.preventDefault(); if(f.dataset.busy) return; f.dataset.busy='1'; setTimeout(()=>{ delete f.dataset.busy; },4000);
   const def=FORMS[f.dataset.f]; const v={};
-  def.fields.flat().forEach(x=>{ const el=f.elements[x.name]; if(!el) return; let val = x.type==='check'?el.checked:el.value; if(x.type==='number') val = val===''?null:Number(val); if(x.type==='datetime') val=localToIso(val); if(val==='') val=null; v[x.name]=val; });
+  def.fields.flat().forEach(x=>{ const el=f.elements.namedItem(x.name); if(!el) return; let val = x.type==='check'?el.checked:el.value; if(x.type==='number') val = val===''?null:Number(val); if(x.type==='datetime') val=localToIso(val); if(val==='') val=null; v[x.name]=val; });
   try{ await def.onSubmit(v); toast('Guardado'); if(!S.demo) await load(); await render(); }catch(err){ toast('Erro: '+(err.message||err)); }
 });
 document.addEventListener('click', async e=>{
