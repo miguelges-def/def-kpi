@@ -16,6 +16,7 @@
   nav{display:flex;gap:4px;margin-left:24px}
   nav button{background:none;border:0;padding:8px 11px;border-radius:7px;cursor:pointer;font:inherit;color:#d9d9d2}nav button:hover{color:#fff;background:#2c2c2a}
   nav button.on{background:var(--gold);color:#1f1f1f;font-weight:700}
+  nav select.navmore{width:auto;flex:none;align-self:center;background:#2c2c2a;color:#e6e6e0;border:1px solid #444;border-radius:7px;padding:7px 10px;font:inherit;cursor:pointer;margin-left:6px}nav select.navmore.on{background:var(--gold);color:#1f1f1f;font-weight:700;border-color:var(--gold)}
   main{max-width:1240px;margin:0 auto;padding:24px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
@@ -59,6 +60,7 @@
   .rc .fuga{display:flex;gap:12px;align-items:flex-start}.rc .fuga .ic{background:#2a2614;color:var(--gold);border-radius:10px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
   .rc .muted{color:var(--rcm)}.rc h3{color:#fff;margin:0 0 4px}.rc .empty{color:var(--rcm)}
   .rc select,.rc .rcf input{background:#0d0d0c;border:1px solid #3a3a36;color:#fff;border-radius:8px;padding:7px 9px;font:inherit}
+  .rc .rcq{margin-bottom:10px}.rc .rcq label{color:var(--rcm)}.rc .rcq input{background:#0d0d0c;color:#fff;border:1px solid #3a3a36;border-radius:8px;padding:7px 9px}
   .relops{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:6px 0 12px}
   .relop{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;font:inherit;color:inherit}
   .relop:hover{border-color:var(--gold)}.relop.on{border-color:#111;background:#111;color:#fff}.relop.on .l1,.relop.on .l2{color:#ddd}.relop.on .l2.bad{color:#ffb4a8}
@@ -579,6 +581,59 @@ function guiasApagadasCard(){
 // ---------- Compras ----------
 function pedidosCard(){ const t=today(); const cp=D('def_pedidos_compra').filter(x=>x.estado==='pendente').sort((a,b)=>(a.aprovado_em||'').localeCompare(b.aprovado_em||'')); return card('Pedidos de compra (por comprar)','Pedidos feitos no Odoo ou ao fornecedor que ainda não foram comprados. Quando comprar, registe a compra ao lado e marque Concluído. Os pedidos feitos em "Por fornecer" aparecem aqui e fecham sozinhos em "Compra chegou".', form('cpn',[[{name:'referencia',label:'Nº do pedido no Odoo (ou guia)'},{name:'destino',label:'Destino / obra',type:'list',options:obrasLista()}],{name:'item',label:'Item / material',required:true},[{name:'quantidade',label:'Quantidade',type:'number',required:true},{name:'unidade',label:'Unidade',value:'un'}]],'Adicionar',v=>DB.insert('def_pedidos_compra',{...v,descricao:v.item,aprovado_em:t,estado:'pendente'})) + list(cp,[['Item',x=>((x.item||x.descricao)?esc(x.item||x.descricao):'<span class="pill r">sem item</span> '+A('Escrever item',()=>{ const n=prompt(`Pedido ${x.referencia||''} · ${nf(x.quantidade)} ${x.unidade||''} · ${x.destino||''}\nQue artigo é? (nome igual ao do Odoo)`,''); if(!n||!n.trim()) return false; return DB.update('def_pedidos_compra',x.id,{item:n.trim().toUpperCase(),descricao:n.trim().toUpperCase()}); },'sm gold'))+' ×'+nf(x.quantidade)+' '+esc(x.unidade||'')+(x.obs?'<div class="sub" style="margin:0">'+esc(x.obs)+'</div>':'')],['Destino',x=>esc(x.destino)],['Desde',x=>showD(x.aprovado_em)],['',x=>`<div style="display:flex;flex-direction:column;gap:4px">${x.enviado_em?'<span class="pill">enviado '+showD(x.enviado_em)+'</span>':A('Enviado a Compras',()=>DB.update('def_pedidos_compra',x.id,{enviado_em:t,aprovado_em:x.aprovado_em||t}))}${A('Concluído',()=>DB.update('def_pedidos_compra',x.id,{estado:'concluido'}))}</div>`]]),'wide'); }
 // ---------- Recontagem (gerente lança, Carlos conta) ----------
+function gestao(){
+  const sub=S.gsub||'resumo';
+  const chips=`<div class="chips" style="margin:0 0 14px">${[['resumo','Visão geral'],['recontagem','Recontagem']].map(([k,l])=>`<button class="chip ${sub===k?'on':''}" data-a="${act(()=>{S.gsub=k;})}">${l}</button>`).join('')}</div>`;
+  if(sub==='recontagem') return `<div class="rc" style="padding-bottom:6px">${chips}</div>`+recontagem();
+  const t=today(); const calc=stockCalc(); const go=(v,extra)=>act(()=>{ S.view=v; Object.assign(S,extra||{}); });
+  // guias
+  const all=D('def_pendentes').map(p=>({p,e:estadoPend(p),ls:PL(p.id)})); const ab=all.filter(x=>x.e!=='Entregue');
+  const LS=ab.flatMap(x=>x.ls).filter(l=>falta(l)>0);
+  const nf_=f=>LS.filter(l=>faseLinha(l)===f).length;
+  const prontas=ab.filter(x=>x.p.pronto_em); const fornHoje=D('def_pendentes_linhas').filter(l=>l.entregue_em===t).length;
+  const naoProntas=ab.filter(x=>!x.p.pronto_em).sort((a,b)=>(a.p.data_agendada||'').localeCompare(b.p.data_agendada||''));
+  // compras
+  const cp=D('def_pedidos_compra').filter(x=>x.estado==='pendente'); const idade=x=>x.aprovado_em?Math.floor((new Date(t)-new Date(x.aprovado_em))/864e5):999;
+  const semItem=cp.filter(x=>!x.item&&!x.descricao), c30=cp.filter(x=>idade(x)>30), c7=cp.filter(x=>idade(x)>7&&idade(x)<=30), c0=cp.filter(x=>idade(x)<=7);
+  // stock
+  const mov=D('def_movimentos_stock'); const movHoje=mov.filter(m=>m.data===t);
+  const guiasHoje=D('def_guias').filter(g=>g.tipo==='saida'&&g.emitida_em===t); const semSaida=D('def_guias').filter(g=>g.tipo==='saida'&&g.emitida_em>=addDays(t,-7)&&!mov.some(m=>m.documento===g.numero));
+  const neg=D('def_artigos').filter(a=>!a.fora_def&&calc(a).estado==='Negativo');
+  const rds=D('def_rc_rondas'); const rl=D('def_rc_linhas'); const rcPct=rl.length?Math.round(rl.filter(l=>l.contado!=null).length/rl.length*100):0;
+  const bloco=(tit,sub,steps,foot)=>{ const mx=Math.max(1,...steps.map(s=>s[1])); return `<div class="box"><h3 style="font-size:18px">${tit}</h3><div class="muted" style="margin-bottom:12px">${sub}</div><div class="fun" style="grid-template-columns:repeat(${steps.length},minmax(0,1fr))">${steps.map(([lb,n,cls,a,nota])=>`<div class="st"><div class="lb">${lb}</div><div class="rcn">${n}</div><div class="p">${nota||'&nbsp;'}</div><div class="bar" style="height:120px" data-a="${a}"><i class="${cls}" style="height:${Math.max(3,n/mx*100)}%"></i></div></div>`).join('')}</div>${foot?`<div class="foot">${foot}</div>`:''}</div>`; };
+  const linhas=(rows,fn)=>rows.length?rows.map(fn).join(''):'<div class="empty">Nada.</div>';
+  const item=(a,b,c,act_)=>`<div data-a="${act_}" style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #1f1f1d;cursor:pointer"><span>${a}<div class="muted" style="font-size:12px">${b}</div></span><span style="white-space:nowrap">${c}</span></div>`;
+  return `<div class="rc">${chips}<div class="crumb"><span>Gestão › <b>Visão geral</b></span><span class="ok">Atualizado</span></div>
+  <h2 class="big">Tudo o que está em aberto</h2><p class="lead2">${ab.length} guias por fornecer · <b>${cp.length}</b> compras pendentes · ${neg.length} artigos em negativo · toque numa barra para abrir</p>
+  <div style="display:grid;gap:16px">
+  ${bloco('Guias','Pedidos das obras ainda não fornecidos',[['Por decidir',nf_('decidir'),'r',go('pendentes',{pfase:'decidir',pver:'abertas',pq:''}),'stock ou compra?'],['Em compra',nf_('compra'),'h',go('pendentes',{pfase:'compra',pver:'abertas',pq:''}),'à espera do fornecedor'],['Artigos prontos',nf_('pronto'),'h',go('pendentes',{pfase:'pronto',pver:'abertas',pq:''}),'decididos, por separar'],['Guias prontas',prontas.length,'',go('pendentes',{pfase:'gpronta',pver:'abertas',pq:''}),'à espera de sair'],['Fornecido hoje',fornHoje,'h',go('pendentes',{pfase:'',pver:'entregues',pq:''}),'linhas']],`<span>Guia mais antiga <b>${naoProntas[0]?diasEspera(naoProntas[0].p.data_agendada)+' dias':'—'}</b></span>`)}
+  ${bloco('Compras','Pedidos de compra ainda não concluídos',[['Pendentes',cp.length,'',go('compras'),''],['Há +30 dias',c30.length,'r',go('compras'),'confirmar ou fechar'],['7 a 30 dias',c7.length,'h',go('compras'),''],['Últimos 7 dias',c0.length,'h',go('compras'),''],['Sem artigo',semItem.length,'r',go('compras'),'Carlos completa']])}
+  ${bloco('Stock','Movimentos e contagens',[['Movimentos hoje',movHoje.length,'',go('movimentos',{mvper:'hoje'}),''],['Guias de hoje',guiasHoje.length,'h',go('movimentos',{mvper:'hoje'}),'saídas registadas'],['Guias sem saída',semSaida.length,'r',go('movimentos',{mvper:'7'}),'últimos 7 dias'],['Em negativo',neg.length,'r',go('gestao',{gsub:'recontagem'}),'recontar'],['Recontagem',rcPct,'h',go('gestao',{gsub:'recontagem'}),`% contado · ${rds.length} rondas`]])}
+  <div class="two" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+   <div class="box"><h3>Prontas · à espera de sair</h3><div class="muted" style="margin-bottom:6px">${prontas.length} guias</div>${linhas(prontas,x=>item(esc(x.p.guia),esc(x.p.destino||'')+(x.p.pronto_obs?' · '+esc(x.p.pronto_obs):''),`<span class="muted">${showD(dMz(x.p.pronto_em))}</span>`,go('pendentes',{pq:x.p.guia})))}</div>
+   <div class="box"><h3>Ainda não prontas</h3><div class="muted" style="margin-bottom:6px">as mais antigas primeiro</div>${linhas(naoProntas.slice(0,8),x=>{ const d=diasEspera(x.p.data_agendada); return item(esc(x.p.guia),esc(x.p.destino||'')+' · '+x.ls.filter(l=>falta(l)>0).length+' artigos',`<span class="df ${d>=7?'neg':'zero'}">${d} d</span>`,go('pendentes',{pq:x.p.guia})); })}</div>
+   <div class="box"><h3>Compras mais antigas</h3><div class="muted" style="margin-bottom:6px">${c30.length} com mais de 30 dias</div>${linhas([...cp].sort((a,b)=>idade(b)-idade(a)).slice(0,8),x=>item(esc(x.item||x.descricao||'(sem artigo)'),esc((x.referencia||'').trim()||'sem nº')+' · '+esc(x.destino||''),`<span class="df ${idade(x)>30?'neg':'zero'}">${idade(x)===999?'?':idade(x)+' d'}</span>`,go('compras')))}</div>
+  </div></div></div>`;
+}
+function movimentos(){
+  const t=today(); const arts=D('def_artigos'); const AM={}; arts.forEach(a=>AM[a.id]=a);
+  const per=S.mvper||'7', tp=S.mvtp||'', q=S.mvq||'';
+  const desde=per==='hoje'?t:per==='tudo'?'':addDays(t,-Number(per));
+  let mov=[...D('def_movimentos_stock')].sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.criado_em||'').localeCompare(a.criado_em||''));
+  if(desde) mov=mov.filter(m=>m.data>=desde); if(tp) mov=mov.filter(m=>m.tipo===tp);
+  if(q) mov=mov.filter(m=>qMatch(q,m.documento,m.obra_fornecedor,(AM[m.artigo_id]||{}).nome,(AM[m.artigo_id]||{}).codigo));
+  const semSaida=D('def_guias').filter(g=>g.tipo==='saida'&&(!desde||g.emitida_em>=desde)&&!D('def_movimentos_stock').some(m=>m.documento===g.numero));
+  const ch=(k,l,cur,key)=>`<button class="btn sm ${cur===k?'gold':'ghost'}" data-a="${act(()=>{S[key]=k;})}">${l}</button>`;
+  const arL=arts.filter(a=>!a.fora_def);
+  return `<h2>Movimentos de stock</h2><p class="lead">Todas as entradas e saídas. Procure por guia, obra ou artigo; corrija o tipo ou a quantidade no fim da linha.</p>
+  ${tiles([[mov.filter(m=>m.tipo==='saida').length,'Saídas',''],[mov.filter(m=>m.tipo==='entrada').length,'Entradas',''],[uniq(mov.map(m=>m.documento).filter(Boolean)).length,'Guias / documentos',''],[semSaida.length,'Guias de saída sem movimento','no período',semSaida.length?'bad':'ok']])}
+  <div class="toolbar" style="align-items:flex-end">${qbox('mvq','guia, obra ou artigo')}<div>${ch('hoje','Hoje',per,'mvper')} ${ch('7','7 dias',per,'mvper')} ${ch('30','30 dias',per,'mvper')} ${ch('tudo','Tudo',per,'mvper')}</div><div>${ch('','Todos',tp,'mvtp')} ${ch('saida','Saídas',tp,'mvtp')} ${ch('entrada','Entradas',tp,'mvtp')}</div></div>
+  <div class="grid">
+  ${card(`Movimentos (${mov.length})`,'',list(mov.slice(0,300),[['Data',m=>showD(m.data)],['Tipo',m=>m.tipo==='entrada'?'<span class="pill g">Entrada</span>':'<span class="pill">Saída</span>'],['Artigo',m=>esc(artLabel(AM[m.artigo_id]||{nome:''}))],['Qtd',m=>nf(m.quantidade)+' '+esc(unDe(AM[m.artigo_id]))],['Obra / doc.',m=>esc(m.obra_fornecedor||'')+(m.documento?' · <b>'+esc(m.documento)+'</b>':'')+(m.obs?`<div class="sub">${esc(m.obs)}</div>`:'')],['Por',m=>esc(m.responsavel||'')],['',m=>corrigirMov(m)]]),'wide')}
+  ${card('Guias de saída sem movimento de stock','Guias registadas sem nenhuma saída com o mesmo número. Confirme se o material saiu.',list(semSaida.slice(0,50),[['Data',g=>showD(g.emitida_em)],['Guia',g=>esc(g.numero)],['Obra',g=>esc(g.obra_texto||'')]]))}
+  ${card('Registar entrada ou saída','Uma linha por artigo e por guia.', form('mvg',[[{name:'tipo',label:'Tipo',type:'select',options:[['saida','Saída'],['entrada','Entrada']],value:'saida',required:true},{name:'data',label:'Data',type:'date',value:t,required:true}],{name:'artigo',label:'Artigo (escolher da lista)',type:'list',options:arL.map(artLabel),required:true},[{name:'quantidade',label:'Quantidade',type:'number',required:true},{name:'documento',label:'Nº guia / documento'}],{name:'obra_fornecedor',label:'Obra (saída) ou fornecedor (entrada)',type:'list',options:obrasLista()},{name:'obs',label:'Observações'}],'Registar movimento',v=>{ const a=findArt(v.artigo); if(!a) throw new Error('Artigo não encontrado na lista.'); if(a.fora_def) throw new Error('Este artigo não é gerido pelo DEF.'); return DB.insert('def_movimentos_stock',{data:v.data,tipo:v.tipo,artigo_id:a.id,quantidade:v.quantidade,documento:v.documento,obra_fornecedor:v.obra_fornecedor,obs:v.obs,responsavel:S.perfil.nome}); }))}
+  </div>`;
+}
 function rcCriar(){
   const f=document.getElementById('rcnova'); const crit=f.crit.value, fam=f.fam.value, lim=Number(f.lim.value)||40, quando=f.quando.value, nome=f.nome.value.trim();
   const calc=stockCalc(); const t=today(); const arts=D('def_artigos').filter(a=>!a.fora_def);
@@ -632,7 +687,7 @@ function recontagem(){
     const N=F.n.length||1;
     const steps=[['n','1. Na ronda',F.n,''],['c','2. Contados',F.c,'h'],['ok','3. Batem certo',F.ok,'h'],['dif','4. Com diferença',F.dif,'r'],['ap','5. Acertados no stock',F.ap,'h']];
     const fun=steps.map(([k,lb,ls,cls])=>`<div class="st"><div class="lb">${lb}</div><div class="rcn">${ls.length}</div><div class="p">${pct(ls.length,N)}% da ronda</div><div class="bar ${passo===k?'on':''}" data-a="${act(()=>{S.rcPasso=passo===k?'':k;})}"><i class="${cls}" style="height:${Math.max(2,ls.length/N*100)}%"></i></div></div>`).join('');
-    let rows=passo?F[passo]:F.n; rows=[...rows].sort((a,b)=>(AM[a.artigo_id]||{nome:''}).nome.localeCompare((AM[b.artigo_id]||{nome:''}).nome));
+    let rows=passo?F[passo]:F.n; if(S.rcQ) rows=rows.filter(l=>qMatch(S.rcQ,(AM[l.artigo_id]||{}).nome,(AM[l.artigo_id]||{}).codigo)); rows=[...rows].sort((a,b)=>(AM[a.artigo_id]||{nome:''}).nome.localeCompare((AM[b.artigo_id]||{nome:''}).nome));
     const porAplicar=F.c.filter(l=>!l.aplicado_em);
     const tab=`<table><tr><th>Código</th><th>Artigo</th><th>Unid.</th><th>Sistema</th><th>Contado</th><th>Diferença</th><th></th></tr>${rows.map(l=>{ const a=AM[l.artigo_id]||{}; const sis=l.contado!=null?Number(l.stock_sistema):calc(a).st; const d=l.contado!=null?Number(l.contado)-Number(l.stock_sistema):null;
       return `<tr><td class="muted">${esc(a.codigo||'')}</td><td>${esc(a.nome||'')}</td><td class="muted">${esc(unDe(a))}</td><td>${sis==null?'—':nf(sis)}</td><td>${l.aplicado_em?`<b>${nf(l.contado)}</b>`:`<input class="rcin" data-l="${l.id}" inputmode="decimal" value="${l.contado??''}" placeholder="—">`}</td><td>${d==null?'':`<span class="df ${d>0?'pos':d<0?'neg':'zero'}">${d>0?'+':''}${nf(d)}</span>`}</td><td>${l.aplicado_em?'<span class="dl">acertado</span>':l.contado!=null?A('Acertar',()=>rcAplicar([l],R),'sm ghost'):''}</td></tr>`; }).join('')}</table>`;
@@ -643,7 +698,7 @@ function recontagem(){
       <div class="chips"><button class="chip ${!fam?'on':''}" data-a="${act(()=>{S.rcFam='';})}">Todas as famílias</button>${famsR.map(f=>`<button class="chip ${fam===f?'on':''}" data-a="${act(()=>{S.rcFam=f;})}">${esc(f)}</button>`).join('')}</div>
       <div class="fun">${fun}</div>
       <div class="foot"><span>Contado <b>${pct(F.c.length,N)}%</b></span><span>Bate certo <b>${pct(F.ok.length,F.c.length)}%</b> dos contados</span><span>Riscado vermelho: diferenças</span><span>Toque numa barra para filtrar a lista</span></div></div>
-      <div class="two"><div class="box"><h3>${passo?steps.find(s=>s[0]===passo)[1]:'Lançar contagem'}</h3><div class="muted" style="margin-bottom:8px">${rows.length} artigos${passo?' · '+A('ver todos',()=>{S.rcPasso='';},'sm ghost'):''}</div>${rows.length?tab:'<div class="empty">Nada nesta etapa.</div>'}</div>
+      <div class="two"><div class="box"><h3>${passo?steps.find(s=>s[0]===passo)[1]:'Lançar contagem'}</h3><div class="muted" style="margin-bottom:8px">${rows.length} artigos${passo?' · '+A('ver todos',()=>{S.rcPasso='';},'sm ghost'):''}</div><div class="rcq">${qbox('rcQ','nome ou código do artigo (ex.: broca, capacete, EQP-142)')}</div>${rows.length?tab:'<div class="empty">Nada nesta etapa.</div>'}</div>
       <div class="box"><div class="fuga"><div class="ic">↘</div><div><h3>Maiores diferenças</h3><div class="muted">Entre o sistema e o que o Carlos contou</div></div></div><div style="margin-top:12px">${fugas.length?fugas.map(l=>{ const a=AM[l.artigo_id]||{}; const d=l.contado-l.stock_sistema; return `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #1f1f1d"><span>${esc(a.nome||'')}<div class="muted" style="font-size:12px">sistema ${nf(l.stock_sistema)} · contado ${nf(l.contado)} ${esc(unDe(a))}</div></span><span class="df ${d>0?'pos':'neg'}">${d>0?'+':''}${nf(d)}</span></div>`; }).join(''):'<div class="empty">Ainda sem diferenças.</div>'}</div></div></div></div>`;
   }
   const all=rondas.reduce((s,r)=>{ const x=stat(r); s.n+=x.n; s.c+=x.c.length; return s; },{n:0,c:0});
@@ -970,9 +1025,10 @@ function atividades(){
 document.addEventListener('change', e=>{ if(e.target.id==='atd'){ S.atd=e.target.value; render(); } });
 
 // ---------- navegação ----------
+function maisTabs(){ return isG()?[['painel','Painel KPI'],['atividades','Atividades'],['relatorio','Relatório'],['assistente','Carlos'],['supervisor','Celso'],['mecanico','Nuro'],['maquinas','Máquinas'],['visitas','Visitas'],['kpi','Guia KPIs'],['importar','Odoo'],['config','Config.'],['ajuda','Ajuda']]:[]; }
 function tabs(){
   const f=S.perfil.funcao;
-  if(f==='gerente'){ const nt=D('def_tarefas_gerente').filter(x=>x.estado!=='feito'&&x.prazo&&x.prazo<=today()).length; return [['painel','Painel KPI'],['recontagem','Recontagem'],['tarefas','As minhas tarefas'+(nt?` <span class="pill r" style="margin-left:4px">${nt}</span>`:'')],['assistente','Carlos'],['supervisor','Celso'],['mecanico','Nuro'],['atividades','Atividades'],['pendentes','Por fornecer'],['relatorio','Relatório'],['maquinas','Máquinas'],['visitas','Visitas'],['kpi','Guia KPIs'],['importar','Odoo'],['config','Config.'],['ajuda','Ajuda']]; }
+  if(f==='gerente'){ const nt=D('def_tarefas_gerente').filter(x=>x.estado!=='feito'&&x.prazo&&x.prazo<=today()).length; return [['gestao','Gestão'],['pendentes','Guias'],['compras','Compras'],['movimentos','Movimentos'],['tarefas','As minhas tarefas'+(nt?` <span class="pill r" style="margin-left:4px">${nt}</span>`:'')]]; }
   if(f==='assistente') return [['dia','O meu dia'],['pendentes','Por fornecer'],['relatorio','Relatório'],['atividades','Plano da equipa'],['kpi','Como cumprir os KPIs'],['ajuda','Ajuda']];
   if(f==='supervisor') return [['dia','O meu dia'],['atividades','Plano da equipa'],['visitas','Visitas'],['kpi','Como cumprir os KPIs'],['ajuda','Ajuda']];
   return [['dia','O meu dia'],['atividades','O meu plano'],['maquinas','Máquinas'],['kpi','Como cumprir os KPIs'],['ajuda','Ajuda']];
@@ -980,8 +1036,9 @@ function tabs(){
 async function render(){
   FORMS={}; ACT={};
   if(!S.perfil){ return renderLogin(); }
-  if(['guias','compras','stock'].includes(S.view)){ S.rel=S.view; S.view='relatorio'; }
-  if(!tabs().some(([k])=>k===S.view) && !(isG()&&['assistente','supervisor','mecanico'].includes(S.view))) S.view=tabs()[0][0];
+  if(['guias','stock'].includes(S.view)||(!isG()&&S.view==='compras')){ S.rel=S.view; S.view='relatorio'; }
+if(S.view==='recontagem'){ S.view='gestao'; S.gsub='recontagem'; }
+  if(![...tabs(),...maisTabs()].some(([k])=>k===S.view)) S.view=tabs()[0][0];
   const v=S.view; let html='';
   const f=S.perfil.funcao;
   const dia = r => r==='assistente'?diaAssistente():r==='supervisor'?diaSupervisor():diaMecanico();
@@ -995,17 +1052,18 @@ async function render(){
   else if(v==='ajuda') html=ajuda();
   else if(v==='relatorio') html=relatorio();
   else if(v==='tarefas') html=tarefas();
-  else if(v==='recontagem') html=recontagem();
+  else if(v==='gestao') html=gestao();
+  else if(v==='movimentos') html=movimentos();
   else if(v==='guias') html=guias();
   else if(v==='pendentes') html=pendentes();
   else if(v==='kpi') html=comoCumprir();
   else if(v==='compras') html=compras();
   else if(v==='stock') html=stock();
   else if(v==='atividades') html=atividades();
-  $('#app').innerHTML = `<header><h1><img src="${LOGO}" alt="GES"><span>DEF</span></h1><nav>${tabs().map(([k,l])=>`<button class="${S.view===k?'on':''}" data-a="${act(()=>{S.view=k;})}">${l}</button>`).join('')}</nav><div class="who">${S.demo?demoSwitch():''}<span>${esc(S.perfil.nome)}</span>${A('Sair',()=>{ if(!S.demo&&sb) sb.auth.signOut({scope:'local'}); S.perfil=null; S.demo=false; })}</div></header><main>${S.demo?'<div class="banner">Modo demonstração: dados de exemplo, nada é guardado no Supabase.</div>':''}${html}</main>`;
+  $('#app').innerHTML = `<header><h1><img src="${LOGO}" alt="GES"><span>DEF</span></h1><nav>${tabs().map(([k,l])=>`<button class="${S.view===k?'on':''}" data-a="${act(()=>{S.view=k;})}">${l}</button>`).join('')}${maisTabs().length?`<select class="navmore ${maisTabs().some(([k])=>k===S.view)?'on':''}" onchange="S.view=this.value;render();"><option value="" disabled ${maisTabs().some(([k])=>k===S.view)?'':'selected'}>Mais janelas ▾</option>${maisTabs().map(([k,l])=>`<option value="${k}" ${S.view===k?'selected':''}>${l}</option>`).join('')}</select>`:''}</nav><div class="who">${S.demo?demoSwitch():''}<span>${esc(S.perfil.nome)}</span>${A('Sair',()=>{ if(!S.demo&&sb) sb.auth.signOut({scope:'local'}); S.perfil=null; S.demo=false; })}</div></header><main>${S.demo?'<div class="banner">Modo demonstração: dados de exemplo, nada é guardado no Supabase.</div>':''}${html}</main>`;
 }
 function demoSwitch(){ const o=[['gerente','Ver como Andrés (Gerente)'],['assistente','Ver como Carlos'],['supervisor','Ver como Celso'],['mecanico','Ver como Nuro']]; return `<select id="demorole" style="width:auto">${o.map(([k,l])=>`<option value="${k}" ${S.perfil.funcao===k?'selected':''}>${l}</option>`).join('')}</select>`; }
-document.addEventListener('change', e=>{ if(e.target.id==='demorole'){ S.perfil=DEMO.def_perfis.find(p=>p.funcao===e.target.value); S.view=S.perfil.funcao==='gerente'?'painel':'dia'; render(); } });
+document.addEventListener('change', e=>{ if(e.target.id==='demorole'){ S.perfil=DEMO.def_perfis.find(p=>p.funcao===e.target.value); S.view=S.perfil.funcao==='gerente'?'gestao':'dia'; render(); } });
 
 function renderLogin(err){
   FORMS={}; ACT={};
@@ -1067,7 +1125,7 @@ function startDemo(){
   D0.def_artigos.slice(0,8).forEach((a,k)=>D0.def_movimentos_stock.push({id:id(),data:addDays(t,-R(10)),tipo:k%3?'saida':'entrada',artigo_id:a.id,quantidade:1+R(4),obra_fornecedor:k%3?'PC4/INT':'INGCO MAPUTO',documento:String(1400+k),responsavel:'Carlos Matola',criado_em:new Date().toISOString()}));
   D0.def_movimentos_stock.push({id:id(),data:t,tipo:'saida',artigo_id:D0.def_artigos[4].id,quantidade:(D0.def_artigos[4].contagem||0)+3,obra_fornecedor:'QFADM/INT',documento:'4',responsavel:'Carlos Matola',criado_em:new Date().toISOString()});
   D0.def_artigos_novos.push({id:id(),data:t,descricao:'Serra tico-tico Bosch 650W',unidade:'un',qtd_bom:1,qtd_estragada:0,local:'Prateleira 3',tratado:false});
-  DEMO=D0; S.data=D0; S.perfil=D0.def_perfis[0]; S.view='painel'; setPeriod('mes');
+  DEMO=D0; S.data=D0; S.perfil=D0.def_perfis[0]; S.view='gestao'; setPeriod('mes');
 }
 
 (async()=>{
