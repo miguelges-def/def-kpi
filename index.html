@@ -31,6 +31,34 @@
   .card{overflow-x:auto}
   .card.wide{grid-column:span 2}
   .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .rc{background:#121212;color:#eee;border-radius:18px;padding:22px;margin:-4px 0 10px;--rcl:#2a2a27;--rcm:#9b9b93}
+  .rc .crumb{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--rcl);border-radius:12px;padding:10px 16px;color:var(--rcm);font-size:13px}.rc .crumb b{color:#fff}
+  .rc .ok{display:inline-flex;align-items:center;gap:6px;background:#1c2a1f;color:#6fdc8c;padding:4px 10px;border-radius:999px;font-size:12px}.rc .ok:before{content:'';width:7px;height:7px;border-radius:50%;background:#6fdc8c}
+  .rc h2.big{font-size:38px;color:#fff;margin:22px 0 2px;letter-spacing:-.5px}.rc .lead2{color:var(--rcm);margin:0 0 18px}.rc .lead2 b{color:var(--gold)}
+  .rc .cols{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px}.rc .cols>div{min-width:0}.rc .box{min-width:0;overflow-x:auto}@media(max-width:900px){.rc .cols{grid-template-columns:1fr}}
+  .rc .box{border:1px solid var(--rcl);border-radius:16px;padding:16px;background:#171716}
+  .rc .rd{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:12px;padding:12px;margin-bottom:8px;color:#ddd;cursor:pointer;font:inherit}
+  .rc .rd:hover{border-color:var(--rcl)}.rc .rd.on{border-color:var(--gold);background:#1e1d14}
+  .rc .rd .t{display:flex;justify-content:space-between;font-weight:700;color:#fff}.rc .rd .s{display:flex;justify-content:space-between;color:var(--rcm);font-size:12px;margin:3px 0 8px}
+  .rc .dl{font-size:11px;padding:1px 7px;border-radius:999px;background:#1c2a1f;color:#6fdc8c}.rc .dl.bad{background:#2d1a19;color:#ff8a80}
+  .rc .mini{display:flex;align-items:flex-end;gap:4px;height:26px}.rc .mini i{flex:1;background:var(--gold);border-radius:3px 3px 0 0;opacity:.85}
+  .rc .chips{display:flex;flex-wrap:wrap;gap:6px;border:1px solid var(--rcl);border-radius:999px;padding:5px;margin:14px 0 18px;width:max-content;max-width:100%}
+  .rc .chip{background:none;border:0;color:#cfcfc8;padding:7px 14px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px}.rc .chip.on{background:var(--gold);color:#111;font-weight:700}
+  .rc .fun{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+  .rc .st .lb{color:var(--rcm);font-size:13px}.rc .st .rcn{font-size:30px;font-weight:800;color:#fff;margin:4px 0 0}.rc .st .p{color:var(--rcm);font-size:12px;margin-bottom:10px}
+  .rc .bar{height:230px;border:1px solid var(--rcl);border-radius:12px;display:flex;align-items:flex-end;padding:6px;cursor:pointer;background:#141413}
+  .rc .bar.on{border-color:var(--gold);box-shadow:0 0 0 2px #ecd51733}
+  .rc .bar i{display:block;width:100%;border-radius:8px;background:linear-gradient(180deg,#f3e35a,#c9b40c);min-height:4px}
+  .rc .bar i.h{background:repeating-linear-gradient(135deg,#ECD517 0 8px,#b9a50a 8px 16px)}.rc .bar i.r{background:repeating-linear-gradient(135deg,#ff8a80 0 8px,#c0392b 8px 16px)}
+  .rc .foot{display:flex;gap:22px;color:var(--rcm);font-size:13px;border-top:1px solid var(--rcl);margin-top:14px;padding-top:12px}.rc .foot b{color:#fff}
+  .rc .two{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}@media(max-width:900px){.rc .two{grid-template-columns:1fr}}
+  .rc table{width:100%;border-collapse:collapse;font-size:13.5px}.rc th{color:var(--rcm);text-align:left;font-weight:500;padding:6px;border-bottom:1px solid var(--rcl)}.rc td{padding:6px;border-bottom:1px solid #1f1f1d;color:#e6e6e0}
+  .rc input.rcin{width:90px;background:#0d0d0c;border:1px solid #3a3a36;color:#fff;border-radius:8px;padding:6px 8px;font:inherit}.rc input.rcin:focus{outline:2px solid var(--gold);border-color:transparent}
+  .rc .df{font-weight:700}.rc .df.pos{color:#6fdc8c}.rc .df.neg{color:#ff8a80}.rc .df.zero{color:var(--rcm)}
+  .rc .btn.ghost{background:transparent;color:#eee;border-color:#3a3a36}.rc .btn.ghost:hover{border-color:var(--gold)}
+  .rc .fuga{display:flex;gap:12px;align-items:flex-start}.rc .fuga .ic{background:#2a2614;color:var(--gold);border-radius:10px;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+  .rc .muted{color:var(--rcm)}.rc h3{color:#fff;margin:0 0 4px}.rc .empty{color:var(--rcm)}
+  .rc select,.rc .rcf input{background:#0d0d0c;border:1px solid #3a3a36;color:#fff;border-radius:8px;padding:7px 9px;font:inherit}
   .relops{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:6px 0 12px}
   .relop{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;font:inherit;color:inherit}
   .relop:hover{border-color:var(--gold)}.relop.on{border-color:#111;background:#111;color:#fff}.relop.on .l1,.relop.on .l2{color:#ddd}.relop.on .l2.bad{color:#ffb4a8}
@@ -112,7 +140,7 @@ function setPeriod(p){
 setPeriod('semana');
 
 // ---------- dados ----------
-const TABLES = ['def_perfis','def_obras','def_equipamentos','def_requisicoes','def_contagens','def_guias','def_rececoes','def_pedidos_compra','def_fechos','def_visitas','def_utilizacao','def_ocorrencias','def_checklists','def_intervencoes','def_avarias','def_preventivas','def_pecas','def_config','def_compras','def_artigos','def_movimentos_stock','def_artigos_novos','def_atividades','def_pendentes','def_pendentes_linhas','def_guias_apagadas','def_tarefas_gerente'];
+const TABLES = ['def_perfis','def_obras','def_equipamentos','def_requisicoes','def_contagens','def_guias','def_rececoes','def_pedidos_compra','def_fechos','def_visitas','def_utilizacao','def_ocorrencias','def_checklists','def_intervencoes','def_avarias','def_preventivas','def_pecas','def_config','def_compras','def_artigos','def_movimentos_stock','def_artigos_novos','def_atividades','def_pendentes','def_pendentes_linhas','def_guias_apagadas','def_tarefas_gerente','def_rc_rondas','def_rc_linhas'];
 const DB = {
   async all(t){
     if(S.demo) return DEMO[t]||[];
@@ -550,6 +578,79 @@ function guiasApagadasCard(){
 
 // ---------- Compras ----------
 function pedidosCard(){ const t=today(); const cp=D('def_pedidos_compra').filter(x=>x.estado==='pendente').sort((a,b)=>(a.aprovado_em||'').localeCompare(b.aprovado_em||'')); return card('Pedidos de compra (por comprar)','Pedidos feitos no Odoo ou ao fornecedor que ainda não foram comprados. Quando comprar, registe a compra ao lado e marque Concluído. Os pedidos feitos em "Por fornecer" aparecem aqui e fecham sozinhos em "Compra chegou".', form('cpn',[[{name:'referencia',label:'Nº do pedido no Odoo (ou guia)'},{name:'destino',label:'Destino / obra',type:'list',options:obrasLista()}],{name:'item',label:'Item / material',required:true},[{name:'quantidade',label:'Quantidade',type:'number',required:true},{name:'unidade',label:'Unidade',value:'un'}]],'Adicionar',v=>DB.insert('def_pedidos_compra',{...v,descricao:v.item,aprovado_em:t,estado:'pendente'})) + list(cp,[['Item',x=>((x.item||x.descricao)?esc(x.item||x.descricao):'<span class="pill r">sem item</span> '+A('Escrever item',()=>{ const n=prompt(`Pedido ${x.referencia||''} · ${nf(x.quantidade)} ${x.unidade||''} · ${x.destino||''}\nQue artigo é? (nome igual ao do Odoo)`,''); if(!n||!n.trim()) return false; return DB.update('def_pedidos_compra',x.id,{item:n.trim().toUpperCase(),descricao:n.trim().toUpperCase()}); },'sm gold'))+' ×'+nf(x.quantidade)+' '+esc(x.unidade||'')+(x.obs?'<div class="sub" style="margin:0">'+esc(x.obs)+'</div>':'')],['Destino',x=>esc(x.destino)],['Desde',x=>showD(x.aprovado_em)],['',x=>`<div style="display:flex;flex-direction:column;gap:4px">${x.enviado_em?'<span class="pill">enviado '+showD(x.enviado_em)+'</span>':A('Enviado a Compras',()=>DB.update('def_pedidos_compra',x.id,{enviado_em:t,aprovado_em:x.aprovado_em||t}))}${A('Concluído',()=>DB.update('def_pedidos_compra',x.id,{estado:'concluido'}))}</div>`]]),'wide'); }
+// ---------- Recontagem (gerente lança, Carlos conta) ----------
+function rcCriar(){
+  const f=document.getElementById('rcnova'); const crit=f.crit.value, fam=f.fam.value, lim=Number(f.lim.value)||40, quando=f.quando.value, nome=f.nome.value.trim();
+  const calc=stockCalc(); const t=today(); const arts=D('def_artigos').filter(a=>!a.fora_def);
+  const movDesde={}; D('def_movimentos_stock').forEach(m=>{ const a=arts.find(x=>x.id===m.artigo_id); if(a&&(!a.contado_em||m.data>=a.contado_em)) movDesde[a.id]=(movDesde[a.id]||0)+1; });
+  let sel=[];
+  if(crit==='negativos') sel=arts.filter(a=>calc(a).estado==='Negativo');
+  else if(crit==='movimentados') sel=arts.filter(a=>movDesde[a.id]).sort((a,b)=>movDesde[b.id]-movDesde[a.id]);
+  else if(crit==='antigos') sel=arts.filter(a=>calc(a).st>0||a.contagem>0).sort((a,b)=>(a.contado_em||'').localeCompare(b.contado_em||''));
+  else if(crit==='familia') sel=arts.filter(a=>a.familia===fam).sort((a,b)=>a.nome.localeCompare(b.nome));
+  else if(crit==='porcontar') sel=arts.filter(a=>a.contagem==null);
+  sel=sel.slice(0,lim);
+  if(!sel.length){ toast('Nenhum artigo com esse critério.'); return false; }
+  const lbl={negativos:'Negativos',movimentados:'Mais movimentados',antigos:'Contados há mais tempo',familia:fam,porcontar:'Nunca contados'}[crit];
+  return (async()=>{ const r=await DB.insert('def_rc_rondas',{nome:nome||`${lbl} · ${showD(t)}`,criterio:lbl,contado_ts:quando?new Date(quando).toISOString():new Date().toISOString()});
+    for(const a of sel) await DB.insert('def_rc_linhas',{ronda_id:r.id,artigo_id:a.id});
+    S.rcR=r.id; S.rcNova=false; toast(`Ronda criada com ${sel.length} artigos`); })();
+}
+async function rcGuardar(el){
+  const id=el.dataset.l; const v=el.value.trim(); const L=D('def_rc_linhas').find(x=>x.id===id); if(!L) return;
+  const a=D('def_artigos').find(x=>x.id===L.artigo_id); const st=stockCalc()(a).st;
+  const patch=v===''?{contado:null,stock_sistema:null,contado_em:null}:{contado:Number(v.replace(',','.')),stock_sistema:st??0,contado_em:new Date().toISOString()};
+  if(v!==''&&!(patch.contado>=0)){ toast('Quantidade inválida'); return; }
+  await DB.update('def_rc_linhas',id,patch); Object.assign(L,patch); render();
+  if(S.rcFocus){ const n=document.querySelector(`input.rcin[data-l="${S.rcFocus}"]`); if(n){ n.focus(); n.select(); } S.rcFocus=null; }
+}
+document.addEventListener('change',e=>{ if(e.target.classList&&e.target.classList.contains('rcin')) rcGuardar(e.target).catch(err=>toast('Erro: '+(err.message||err))); });
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('rcin')){ e.preventDefault(); const all=[...document.querySelectorAll('input.rcin')]; const i=all.indexOf(e.target); S.rcFocus=all[i+1]?all[i+1].dataset.l:null; e.target.blur(); } });
+async function rcAplicar(ls,R){ const ts=R.contado_ts; for(const L of ls){ await DB.update('def_artigos',L.artigo_id,{contagem:L.contado,contado_em:dMz(ts),contado_ts:ts}); await DB.update('def_rc_linhas',L.id,{aplicado_em:new Date().toISOString()}); } toast(`${ls.length} artigo(s) acertados no stock`); }
+function recontagem(){
+  const rondas=[...D('def_rc_rondas')].sort((a,b)=>(b.criado_em||'').localeCompare(a.criado_em||''));
+  const LA=D('def_rc_linhas'); const AM={}; D('def_artigos').forEach(a=>AM[a.id]=a); const calc=stockCalc();
+  const stat=r=>{ const ls=LA.filter(l=>l.ronda_id===r.id); const c=ls.filter(l=>l.contado!=null); const ok=c.filter(l=>Number(l.contado)===Number(l.stock_sistema)); const dif=c.filter(l=>Number(l.contado)!==Number(l.stock_sistema)); const ap=ls.filter(l=>l.aplicado_em); return {ls,c,ok,dif,ap,n:ls.length}; };
+  const R=rondas.find(r=>r.id===S.rcR)||rondas[0];
+  const pct=(a,b)=>b?Math.round(a/b*100):0;
+  const lista=rondas.map(r=>{ const x=stat(r); const steps=[x.n,x.c.length,x.ok.length,x.dif.length,x.ap.length]; const mx=Math.max(1,x.n);
+    return `<button class="rd ${R&&r.id===R.id?'on':''}" data-a="${act(()=>{S.rcR=r.id;S.rcFam='';S.rcPasso='';})}"><div class="t"><span>${esc(r.nome)}</span><span>${pct(x.c.length,x.n)}%</span></div><div class="s"><span>${x.n} artigos · ${showD(dMz(r.contado_ts))}</span><span class="dl ${x.dif.length?'bad':''}">${x.dif.length?x.dif.length+' diferenças':'sem diferenças'}</span></div><div class="mini">${steps.map(v=>`<i style="height:${Math.max(8,v/mx*100)}%"></i>`).join('')}</div></button>`; }).join('');
+  const fams=uniq(D('def_artigos').filter(a=>!a.fora_def).map(a=>a.familia).filter(Boolean)).sort();
+  const nova=`<div class="box rcf" style="margin-top:10px"><h3>Nova ronda</h3><form id="rcnova" onsubmit="return false" style="display:grid;gap:8px;margin-top:8px">
+    <label class="muted">O que contar<select name="crit" style="width:100%"><option value="negativos">Artigos em negativo</option><option value="movimentados">Mais movimentados desde a última contagem</option><option value="antigos">Contados há mais tempo</option><option value="familia">Uma família</option><option value="porcontar">Nunca contados</option></select></label>
+    <label class="muted">Família (se escolheu "Uma família")<select name="fam" style="width:100%">${fams.map(f=>`<option>${esc(f)}</option>`).join('')}</select></label>
+    <label class="muted">Máximo de artigos<input name="lim" type="number" value="40" style="width:100%"></label>
+    <label class="muted">Quando o Carlos conta<input name="quando" type="datetime-local" value="${nowLocal().slice(0,16)}" style="width:100%"></label>
+    <label class="muted">Nome (opcional)<input name="nome" style="width:100%"></label>
+    <button class="btn gold" data-a="${act(()=>rcCriar())}">Criar ronda</button></form></div>`;
+  let main='<div class="box"><div class="empty">Crie a primeira ronda à esquerda: escolha o que o Carlos vai contar.</div></div>';
+  if(R){
+    const x=stat(R); const fam=S.rcFam||''; const passo=S.rcPasso||'';
+    const famsR=uniq(x.ls.map(l=>(AM[l.artigo_id]||{}).familia).filter(Boolean)).sort();
+    const filtra=ls=>fam?ls.filter(l=>(AM[l.artigo_id]||{}).familia===fam):ls;
+    const F={n:filtra(x.ls),c:filtra(x.c),ok:filtra(x.ok),dif:filtra(x.dif),ap:filtra(x.ap)};
+    const N=F.n.length||1;
+    const steps=[['n','1. Na ronda',F.n,''],['c','2. Contados',F.c,'h'],['ok','3. Batem certo',F.ok,'h'],['dif','4. Com diferença',F.dif,'r'],['ap','5. Acertados no stock',F.ap,'h']];
+    const fun=steps.map(([k,lb,ls,cls])=>`<div class="st"><div class="lb">${lb}</div><div class="rcn">${ls.length}</div><div class="p">${pct(ls.length,N)}% da ronda</div><div class="bar ${passo===k?'on':''}" data-a="${act(()=>{S.rcPasso=passo===k?'':k;})}"><i class="${cls}" style="height:${Math.max(2,ls.length/N*100)}%"></i></div></div>`).join('');
+    let rows=passo?F[passo]:F.n; rows=[...rows].sort((a,b)=>(AM[a.artigo_id]||{nome:''}).nome.localeCompare((AM[b.artigo_id]||{nome:''}).nome));
+    const porAplicar=F.c.filter(l=>!l.aplicado_em);
+    const tab=`<table><tr><th>Código</th><th>Artigo</th><th>Unid.</th><th>Sistema</th><th>Contado</th><th>Diferença</th><th></th></tr>${rows.map(l=>{ const a=AM[l.artigo_id]||{}; const sis=l.contado!=null?Number(l.stock_sistema):calc(a).st; const d=l.contado!=null?Number(l.contado)-Number(l.stock_sistema):null;
+      return `<tr><td class="muted">${esc(a.codigo||'')}</td><td>${esc(a.nome||'')}</td><td class="muted">${esc(unDe(a))}</td><td>${sis==null?'—':nf(sis)}</td><td>${l.aplicado_em?`<b>${nf(l.contado)}</b>`:`<input class="rcin" data-l="${l.id}" inputmode="decimal" value="${l.contado??''}" placeholder="—">`}</td><td>${d==null?'':`<span class="df ${d>0?'pos':d<0?'neg':'zero'}">${d>0?'+':''}${nf(d)}</span>`}</td><td>${l.aplicado_em?'<span class="dl">acertado</span>':l.contado!=null?A('Acertar',()=>rcAplicar([l],R),'sm ghost'):''}</td></tr>`; }).join('')}</table>`;
+    const fugas=[...F.dif].sort((a,b)=>Math.abs(b.contado-b.stock_sistema)-Math.abs(a.contado-a.stock_sistema)).slice(0,6);
+    const exportar=()=>{ xlsx(`Recontagem_${(R.nome||'').replace(/[^\w]+/g,'_')}.xlsx`,[['Folha do Carlos',x.ls.map(l=>{ const a=AM[l.artigo_id]||{}; return {'Código':a.codigo||'','Artigo':a.nome||'','Família':a.familia||'','Unid.':unDe(a),'Quantidade contada':'','Observações':''}; })],['Resultado',x.ls.map(l=>{ const a=AM[l.artigo_id]||{}; return {'Código':a.codigo||'','Artigo':a.nome||'','Unid.':unDe(a),'Sistema':l.stock_sistema??'','Contado':l.contado??'','Diferença':l.contado!=null?l.contado-l.stock_sistema:'','Acertado':l.aplicado_em?'Sim':''}; })]]); return false; };
+    main=`<div><div class="box"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><h3 style="font-size:20px">${esc(R.nome)}</h3><div class="muted">Contagem de ${showDT(R.contado_ts)} · escreva o que o Carlos contou e carregue em Enter para passar ao seguinte.</div></div>
+      <div style="display:flex;gap:8px;align-items:flex-start">${A('Folha para o Carlos (Excel)',exportar,'sm ghost')} ${porAplicar.length?A(`Acertar ${porAplicar.length} no stock`,()=>{ if(!confirm(`Passar as ${porAplicar.length} contagens para o stock? A quantidade contada passa a ser o novo ponto de partida.`)) return false; return rcAplicar(porAplicar,R); },'sm gold'):''} ${A('🗑',()=>{ if(!confirm('Apagar esta ronda? (o stock já acertado não muda)')) return false; S.rcR=''; return DB.del('def_rc_rondas',R.id); },'sm ghost')}</div></div>
+      <div class="chips"><button class="chip ${!fam?'on':''}" data-a="${act(()=>{S.rcFam='';})}">Todas as famílias</button>${famsR.map(f=>`<button class="chip ${fam===f?'on':''}" data-a="${act(()=>{S.rcFam=f;})}">${esc(f)}</button>`).join('')}</div>
+      <div class="fun">${fun}</div>
+      <div class="foot"><span>Contado <b>${pct(F.c.length,N)}%</b></span><span>Bate certo <b>${pct(F.ok.length,F.c.length)}%</b> dos contados</span><span>Riscado vermelho: diferenças</span><span>Toque numa barra para filtrar a lista</span></div></div>
+      <div class="two"><div class="box"><h3>${passo?steps.find(s=>s[0]===passo)[1]:'Lançar contagem'}</h3><div class="muted" style="margin-bottom:8px">${rows.length} artigos${passo?' · '+A('ver todos',()=>{S.rcPasso='';},'sm ghost'):''}</div>${rows.length?tab:'<div class="empty">Nada nesta etapa.</div>'}</div>
+      <div class="box"><div class="fuga"><div class="ic">↘</div><div><h3>Maiores diferenças</h3><div class="muted">Entre o sistema e o que o Carlos contou</div></div></div><div style="margin-top:12px">${fugas.length?fugas.map(l=>{ const a=AM[l.artigo_id]||{}; const d=l.contado-l.stock_sistema; return `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #1f1f1d"><span>${esc(a.nome||'')}<div class="muted" style="font-size:12px">sistema ${nf(l.stock_sistema)} · contado ${nf(l.contado)} ${esc(unDe(a))}</div></span><span class="df ${d>0?'pos':'neg'}">${d>0?'+':''}${nf(d)}</span></div>`; }).join(''):'<div class="empty">Ainda sem diferenças.</div>'}</div></div></div></div>`;
+  }
+  const all=rondas.reduce((s,r)=>{ const x=stat(r); s.n+=x.n; s.c+=x.c.length; return s; },{n:0,c:0});
+  return `<div class="rc"><div class="crumb"><span>Stock › <b>Recontagem</b></span><span class="ok">Atualizado</span></div>
+   <h2 class="big">O que está mesmo no armazém</h2><p class="lead2">${rondas.length} ronda(s) · <b>${pct(all.c,all.n)}%</b> dos artigos das rondas já contados</p>
+   <div class="cols"><div><div class="box"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span class="muted">Rondas de contagem</span>${A(S.rcNova?'Fechar':'+ Nova',()=>{S.rcNova=!S.rcNova;},'sm gold')}</div>${lista||'<div class="empty">Sem rondas.</div>'}</div>${S.rcNova||!rondas.length?nova:''}</div>${main}</div></div>`;
+}
 // ---------- As minhas tarefas (só gerente) ----------
 const T_CATS=['Carlos','Celso','Nuro','Compras','Odoo','Stock','Obras','Logística','Direção','App','Documentos / POPs','Pessoal'];
 const T_EST={por_fazer:['Por fazer','r'],em_curso:['Em curso','y'],a_espera:['À espera','b'],feito:['Feito','g']};
@@ -871,7 +972,7 @@ document.addEventListener('change', e=>{ if(e.target.id==='atd'){ S.atd=e.target
 // ---------- navegação ----------
 function tabs(){
   const f=S.perfil.funcao;
-  if(f==='gerente'){ const nt=D('def_tarefas_gerente').filter(x=>x.estado!=='feito'&&x.prazo&&x.prazo<=today()).length; return [['painel','Painel KPI'],['tarefas','As minhas tarefas'+(nt?` <span class="pill r" style="margin-left:4px">${nt}</span>`:'')],['assistente','Carlos'],['supervisor','Celso'],['mecanico','Nuro'],['atividades','Atividades'],['pendentes','Por fornecer'],['relatorio','Relatório'],['maquinas','Máquinas'],['visitas','Visitas'],['kpi','Guia KPIs'],['importar','Odoo'],['config','Config.'],['ajuda','Ajuda']]; }
+  if(f==='gerente'){ const nt=D('def_tarefas_gerente').filter(x=>x.estado!=='feito'&&x.prazo&&x.prazo<=today()).length; return [['painel','Painel KPI'],['recontagem','Recontagem'],['tarefas','As minhas tarefas'+(nt?` <span class="pill r" style="margin-left:4px">${nt}</span>`:'')],['assistente','Carlos'],['supervisor','Celso'],['mecanico','Nuro'],['atividades','Atividades'],['pendentes','Por fornecer'],['relatorio','Relatório'],['maquinas','Máquinas'],['visitas','Visitas'],['kpi','Guia KPIs'],['importar','Odoo'],['config','Config.'],['ajuda','Ajuda']]; }
   if(f==='assistente') return [['dia','O meu dia'],['pendentes','Por fornecer'],['relatorio','Relatório'],['atividades','Plano da equipa'],['kpi','Como cumprir os KPIs'],['ajuda','Ajuda']];
   if(f==='supervisor') return [['dia','O meu dia'],['atividades','Plano da equipa'],['visitas','Visitas'],['kpi','Como cumprir os KPIs'],['ajuda','Ajuda']];
   return [['dia','O meu dia'],['atividades','O meu plano'],['maquinas','Máquinas'],['kpi','Como cumprir os KPIs'],['ajuda','Ajuda']];
@@ -894,6 +995,7 @@ async function render(){
   else if(v==='ajuda') html=ajuda();
   else if(v==='relatorio') html=relatorio();
   else if(v==='tarefas') html=tarefas();
+  else if(v==='recontagem') html=recontagem();
   else if(v==='guias') html=guias();
   else if(v==='pendentes') html=pendentes();
   else if(v==='kpi') html=comoCumprir();
