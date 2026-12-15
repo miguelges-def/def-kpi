@@ -906,6 +906,24 @@ function pendentes(){
   const prontas=abertas.filter(x=>x.p.pronto_em);
   if(fase==='gpronta') shown=shown.filter(x=>x.p.pronto_em&&x.e!=='Entregue'&&(!S.pmot||x.p.pronto_motivo===S.pmot)); else if(fase==='semtrat') shown=shown.filter(x=>!x.p.pronto_em&&x.e!=='Entregue'); else if(fase) shown=shown.filter(x=>x.ls.some(l=>faseLinha(l)===fase));
   const pq=S.pq||''; if(pq) shown=comE.filter(x=>qMatch(pq,x.p.guia,x.p.obra,x.p.destino,x.p.task));
+  // filtros e ordenação
+  const pdA=x=>x.p.data_agendada?dMz(x.p.data_agendada):'';
+  const ultForn=x=>x.ls.map(l=>l.entregue_em||'').sort().pop()||'';
+  const pde=S.pde||'', pate=S.pate||'', pobra=S.pobra||'', peng=S.peng||'', pord=S.pord||'antiga', pent=S.pent||'';
+  const destOpts=uniq(comE.map(x=>x.p.destino)).map(d=>{ const o=(comE.find(x=>x.p.destino===d)||{p:{}}).p.obra; return [d, d+(o?' · '+o:'')]; });
+  const engOpts=uniq(comE.map(x=>x.p.eng_responsavel));
+  if(pde) shown=shown.filter(x=>pdA(x)>=pde);
+  if(pate) shown=shown.filter(x=>pdA(x)&&pdA(x)<=pate);
+  if(pobra) shown=shown.filter(x=>x.p.destino===pobra);
+  if(peng) shown=shown.filter(x=>x.p.eng_responsavel===peng);
+  if(pent==='7') shown=shown.filter(x=>x.e!=='Entregue'&&diasEspera(x.p.data_agendada)>=7);
+  if(pent==='parcial') shown=shown.filter(x=>x.e!=='Entregue'&&x.ls.some(l=>Number(l.qtd_entregue||0)>0));
+  if(pent==='nada') shown=shown.filter(x=>x.e!=='Entregue'&&x.ls.every(l=>!Number(l.qtd_entregue||0)));
+  const ORD={antiga:(a,b)=>pdA(a).localeCompare(pdA(b)), recente:(a,b)=>pdA(b).localeCompare(pdA(a)), fornecida:(a,b)=>ultForn(b).localeCompare(ultForn(a))||pdA(b).localeCompare(pdA(a)), guia:(a,b)=>(a.p.guia||'').localeCompare(b.p.guia||''), destino:(a,b)=>(a.p.destino||'').localeCompare(b.p.destino||'')||pdA(a).localeCompare(pdA(b)), artigos:(a,b)=>b.ls.length-a.ls.length};
+  shown=[...shown].sort(ORD[pord]||ORD.antiga);
+  const nFiltros=[pde,pate,pobra,peng,pent].filter(Boolean).length+(pord!=='antiga'?1:0);
+  const selF=(id,lbl,opts,val,w)=>`<div style="min-width:${w||170}px"><label>${lbl}</label><select id="${id}">${opts.map(([k,l])=>`<option value="${esc(k)}" ${k===val?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`;
+  const filtrosBar=`<div class="toolbar" style="align-items:flex-end">${selF('pord','Ordenar por',[['antiga','Data agendada – mais antiga primeiro'],['recente','Data agendada – mais recente primeiro'],['fornecida','Fornecidas mais recentemente'],['guia','Nº da guia'],['destino','Obra / destino'],['artigos','Mais artigos primeiro']],pord,250)}<div><label>Agendada de</label><input type="date" id="pde" value="${pde}"></div><div><label>até</label><input type="date" id="pate" value="${pate}"></div>${selF('pobra','Obra / destino',[['','Todas as obras'],...destOpts],pobra,240)}${selF('peng','Eng. responsável',[['','Todos'],...engOpts.map(e=>[e,e])],peng)}${selF('pent','Fornecimento',[['','Todas'],['7','7 dias ou mais em espera'],['parcial','Fornecidas em parte'],['nada','Nada fornecido']],pent)}${nFiltros?`<div>${A('Limpar filtros ('+nFiltros+')',()=>{ S.pde=S.pate=S.pobra=S.peng=S.pent=''; S.pord='antiga'; })}</div>`:''}</div><div class="sub" style="margin:-6px 0 10px">${shown.length} guia(s) mostradas</div>`;
   const LS=abertas.flatMap(x=>x.ls).filter(l=>falta(l)>0);
   const n=f=>LS.filter(l=>faseLinha(l)===f).length;
   const maisAntiga=abertas[0];
@@ -936,6 +954,7 @@ function pendentes(){
   ${foraPend()}
   <div class="toolbar" style="align-items:flex-end">${qbox('pq','nº da guia ou obra (ex.: MTLMS/INT/00133 ou MTLMS)')}</div>${pq?`<div class="sub">${shown.length} guia(s) encontradas para "${esc(pq)}" (abertas e fornecidas).</div>`:''}
   <div class="toolbar"><div>${sw('abertas','Por fornecer')} ${sw('entregues','Fornecidas')} ${sw('todas','Todas')}</div><div>${fsw('semtrat','Sem tratar',abertas.filter(x=>!x.p.pronto_em).length)} ${fsw('gpronta','Em espera',prontas.length)} ${fsw('decidir','Por decidir',n('decidir'))} ${fsw('pronto','Artigos prontos',n('pronto'))} ${fsw('compra','Em compra',n('compra'))}</div><div>${A('Importar Excel',importar)} ${A('Exportar Excel',exportar)}</div></div>${fase==='gpronta'?`<div class="toolbar" style="margin-top:-4px"><div>${[['','Todos os motivos'],...ESPERA.map(e=>[e[0],e[1]])].map(([k,l])=>{ const n=k?prontas.filter(x=>x.p.pronto_motivo===k).length:prontas.length; return (k&&!n)?'':`<button class="btn sm ${(S.pmot||'')===k?'gold':'ghost'}" data-a="${act(()=>{S.pmot=k;})}">${l} <b>${n}</b></button>`; }).join(' ')}</div></div>`:''}
+  ${filtrosBar}
   ${shown.length?shown.map(x=>{ const d=diasEspera(x.p.data_agendada); const pr=x.ls.filter(l=>faseLinha(l)==='pronto'), dec=x.ls.filter(l=>faseLinha(l)==='decidir');
     return card(`${esc(x.p.guia)} ${estPill(x.e)}${x.p.pronto_em&&x.e!=='Entregue'?` <span class="pill" style="background:var(--gold);color:#111;font-weight:600">${espLb(x.p.pronto_motivo)}</span>`:''}`,
     `<b>${esc(x.p.destino||'')}</b> · ${esc(x.p.obra||'')}${x.p.task?' · '+esc(x.p.task):''} · agendada ${x.p.data_agendada?showD(dMz(x.p.data_agendada)):''}${x.e!=='Entregue'?` · <b style="color:${d>=7?'var(--bad)':'inherit'}">${d} dias em espera</b>`:''}${x.p.eng_responsavel?' · Eng. '+esc(x.p.eng_responsavel):''}${x.p.obs?' · '+esc(x.p.obs):''}${x.p.pronto_em&&x.e!=='Entregue'?`<div style="margin-top:4px"><b>Em espera desde ${showDT(x.p.pronto_em)}</b>${x.p.pronto_obs?' — '+esc(x.p.pronto_obs):''}</div>`:''}`,
@@ -947,6 +966,7 @@ function pendentes(){
   ${card('Acrescentar artigo a uma guia','Só EPI, equipamentos e ferramentas. Outro material: confirmar com o Gerente.', guiaOpts.length?form('npl',[{name:'pendente_id',label:'Guia',type:'select',options:guiaOpts,required:true},{name:'artigo',label:'Artigo (escreva parte do nome)',type:'list',options:D('def_artigos').map(artLabel),required:true},[{name:'qtd_pedida',label:'Quantidade pedida',type:'number',required:true},{name:'unidade',label:'Unid.',value:'un'}]],'Acrescentar',v=>{ const a=findArt(v.artigo); return DB.insert('def_pendentes_linhas',{pendente_id:v.pendente_id,codigo:a?a.codigo:(v.artigo.match(/^\[([^\]]+)\]/)||[])[1]||null,artigo:a?a.nome:v.artigo.replace(/^\[[^\]]+\]\s*/,'').toUpperCase(),unidade:v.unidade||'un',qtd_pedida:v.qtd_pedida}); }):'<div class="empty">Crie primeiro a guia.</div>')}
   </div>`;
 }
+document.addEventListener('change', e=>{ if(['pord','pde','pate','pobra','peng','pent'].includes(e.target.id)){ S[e.target.id]=e.target.value; render(); } });
 // Importa Excel: uma linha por artigo, colunas Guia, Data agendada, Obra, Destino, Código, Artigo, Unid., Qtd pedida
 async function importarPendentes(file){
   const wb=XLSX.read(await file.arrayBuffer(),{cellDates:true});
