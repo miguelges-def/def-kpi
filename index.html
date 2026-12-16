@@ -1007,6 +1007,7 @@ async function fornecer(l, qtd, doc){
   await DB.update('def_pendentes_linhas', l.id, {qtd_entregue:Math.min(Number(l.qtd_pedida),Number(l.qtd_entregue||0)+qtd), entregue_em:t, fornecido_doc:doc||l.fornecido_doc||null});
   const a=artDe(l);
   if(a) await DB.insert('def_movimentos_stock',{data:t,tipo:'saida',artigo_id:a.id,quantidade:qtd,obra_fornecedor:p.destino||p.obra||'',documento:p.guia,responsavel:S.perfil.nome,obs:'Fornecimento'+(doc?' · '+doc:'')});
+  else alert(`Atenção: "${l.artigo}" não está na lista do armazém, por isso NÃO saiu do stock.\nAvise o Gerente para o acrescentar à lista.`);
   await registarGuiaFornecida(p);
 }
 function pedirFornecer(l){
@@ -1029,6 +1030,7 @@ async function compraChegou(l){
   const ref=prompt('Nº da factura / talão:', l.pedido_ref||''); if(ref===null) return false;
   await DB.insert('def_compras',{data:t,referencia:(ref||'').trim()||null,fornecedor:(forn||'').trim().toUpperCase()||null,obra:p.destino||p.obra||'',tipo:'compra',artigo:l.artigo,quantidade:falta(l),preco_unit:Number(String(pr).replace(',','.'))||0,artigo_id:a?a.id:null,obs:'Guia '+(p.guia||'')+(l.pedido_ref?' · pedido '+l.pedido_ref:''),pago:false});
   if(a) await DB.insert('def_movimentos_stock',{data:t,tipo:'entrada',artigo_id:a.id,quantidade:falta(l),obra_fornecedor:'Compra'+(l.pedido_ref?' '+l.pedido_ref:''),documento:l.pedido_ref||'',responsavel:S.perfil.nome,obs:'Compra para a guia '+(p.guia||'')});
+  if(!a) alert(`Atenção: "${l.artigo}" não está na lista do armazém, por isso NÃO entrou no stock.\nAvise o Gerente.`);
   if(l.pedido_id) await DB.update('def_pedidos_compra',l.pedido_id,{estado:'concluido'});
   return DB.update('def_pendentes_linhas',l.id,{compra_chegou_em:t});
 }
